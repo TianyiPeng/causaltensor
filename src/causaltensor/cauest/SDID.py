@@ -84,6 +84,7 @@ class SDIDPanelSolver(PanelSolver):
 
         self.Z = self.Z[:, :, 0]
         self._Z_raw = Z_raw
+        self.O = O.copy()
         self.X = O.copy()
         self.X_cov = None if X_cov is None else np.asarray(X_cov, dtype=float)
 
@@ -118,17 +119,14 @@ class SDIDPanelSolver(PanelSolver):
         self.starting_time = next(iter(self.cohorts)) if len(self.cohorts) == 1 else None
 
     def adjust_for_covariates(self):
-        """Residualise outcomes against X_cov separately at each time period."""
-        n, T = self.X.shape
-        X_resid = np.zeros_like(self.X)
-
-        for t in range(T):
-            X_t = self.X_cov[:, t, :]
-            X_t_aug = np.concatenate([np.ones((n, 1)), X_t], axis=1)
-            beta_t, _, _, _ = np.linalg.lstsq(X_t_aug, self.X[:, t], rcond=None)
-            X_resid[:, t] = self.X[:, t] - X_t_aug @ beta_t
-
-        self.X = X_resid
+        """Project outcomes on covariates using never-treated donors at each time."""
+        adjustment = np.zeros_like(self.O)
+        for t in range(self.O.shape[1]):
+            X_t = np.column_stack([np.ones(len(self.O)), self.X_cov[:, t, :]])
+            beta = np.linalg.lstsq(X_t[self.donor_units], self.O[self.donor_units, t], rcond=None)[0]
+            adjustment[:, t] = X_t @ beta
+        self.X = self.O - adjustment
+        return adjustment
 
     @staticmethod
     def _solve_all_steps(X, Z, treat_units, donor_units, starting_time):
@@ -254,8 +252,8 @@ class SDIDPanelSolver(PanelSolver):
         Donor rows of ``baseline`` use those same weights across cohort-specific
         fitted surfaces, so shared diagnostics stay defined.
         """
-        if self.X_cov is not None:
-            self.adjust_for_covariates()
+        self.X = self.O.copy()
+        adjustment = self.adjust_for_covariates() if self.X_cov is not None else 0
 
         N, T = self.X.shape
         M_global = np.full_like(self.X, np.nan, dtype=float)
@@ -318,7 +316,7 @@ class SDIDPanelSolver(PanelSolver):
             time_weights = None
 
         res = SDIDResult(
-            baseline=M_global,
+            baseline=M_global + adjustment,
             tau=tau,
             unit_weights=unit_weights,
             time_weights=time_weights,
@@ -329,7 +327,7 @@ class SDIDPanelSolver(PanelSolver):
             cohort_time_weights=cohort_time_weights,
         )
 
-        res.O = self.X
+        res.O = self.O
         res.Z = self.Z
         return res
 

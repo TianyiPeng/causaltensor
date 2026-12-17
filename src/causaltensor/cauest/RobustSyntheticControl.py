@@ -194,6 +194,8 @@ class RSCPanelSolver(PanelSolver):
     Z : ndarray, shape (N, T)
         Binary treatment mask (1 = treated).  Block and staggered patterns
         are both supported.
+    X : ndarray, shape (N, T, K), optional
+        Covariates projected out using never-treated donors before RSC.
     suggest_r : int, optional
         Fixed SVD rank if ``>= 1``; use ``-1`` (default) for CV.
 
@@ -205,10 +207,11 @@ class RSCPanelSolver(PanelSolver):
     >>> result.baseline   # fitted counterfactual panel
     """
 
-    def __init__(self, O, Z, suggest_r=-1):
+    def __init__(self, O, Z, suggest_r=-1, X=None):
         self.O = np.asarray(O, dtype=float)
         self.Z = np.asarray(Z, dtype=float)
         self.suggest_r = suggest_r
+        self.X = None if X is None else np.asarray(X, dtype=float)
 
     def fit(self):
         """
@@ -220,7 +223,15 @@ class RSCPanelSolver(PanelSolver):
             ``.tau``     — ATT estimate (float)
             ``.baseline`` / ``.M`` — fitted counterfactual panel (ndarray)
         """
-        Mhat, tau = robust_synthetic_control(self.O, self.Z, suggest_r=self.suggest_r)
+        O = self.O
+        adjustment = 0
+        if self.X is not None:
+            donors = np.all(self.Z == 0, axis=1)
+            beta = np.linalg.lstsq(self.X[donors].reshape(-1, self.X.shape[-1]), O[donors].ravel(), rcond=None)[0]
+            adjustment = self.X @ beta
+            O = O - adjustment
+        Mhat, tau = robust_synthetic_control(O, self.Z, suggest_r=self.suggest_r)
+        Mhat = Mhat + adjustment
         res = RSCResult(baseline=Mhat, tau=tau)
         res.O = self.O
         res.Z = self.Z

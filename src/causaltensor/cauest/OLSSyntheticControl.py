@@ -231,6 +231,13 @@ class OLSSCPanelSolver(PanelSolver):
         y_t = Y1[:T0]
 
         if X1 is not None:
+            # Match pre-treatment outcomes and unit predictors on comparable scales.
+            X1 = np.concatenate([y_t, X1])
+            X0 = np.vstack([y_c, X0])
+            scale = np.std(np.column_stack([X1, X0]), axis=1)
+            scale[scale == 0] = 1
+            X1 = X1 / scale
+            X0 = X0 / scale[:, None]
             # Covariate path: alternate between optimising W (donor weights) and
             # V (predictor importance weights).  V lives in a low-dimensional
             # space (K covariates), so the outer loop over V stays with SLSQP;

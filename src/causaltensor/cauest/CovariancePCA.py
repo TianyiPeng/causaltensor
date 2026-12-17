@@ -369,6 +369,8 @@ class CovariancePCAPanelSolver(PanelSolver):
         Penalty on ``r`` added to averaged CV loss when ``rank_selection=='cv'``.
     energy_tail_tol : float, optional
         Covariance spectral tail cutoff (CV scan + spectral clipping).
+    X : ndarray, shape (N, T, K), optional
+        Covariates adjusted on observed untreated cells before PCA.
     fixed_effects : {'two-way', 'none'}, optional
         Whether to subtract two-way FE on ``(1-Z) ⊙ Omega`` before the
         low-rank covariance step. Default ``'two-way'`` aligns with
@@ -404,8 +406,10 @@ class CovariancePCAPanelSolver(PanelSolver):
         rank_penalty_lambda=0.0,
         energy_tail_tol=1e-3,
         fixed_effects="two-way",
+        X=None,
     ):
         self.O = np.asarray(O, dtype=float)
+        self.X = None if X is None else np.asarray(X, dtype=float)
         self.Z = np.asarray(Z, dtype=float)
         self.Omega = Omega
         self.suggest_r = suggest_r
@@ -429,8 +433,21 @@ class CovariancePCAPanelSolver(PanelSolver):
             ``.baseline`` / ``.M`` — low-rank counterfactual panel (ndarray)
             ``.U``       — left factor matrix (ndarray, N × r)
         """
+        O = self.O
+        adjustment = 0
+        if self.X is not None:
+            controls = self.Z == 0
+            if self.Omega is not None:
+                controls &= np.asarray(self.Omega, dtype=bool)
+            fe = FixedEffectPanelSolver(X=self.X, Omega=controls, fixed_effects="two-way") if self.fixed_effects == "two-way" else None
+            if fe is not None:
+                beta = fe.fit(O).beta
+            else:
+                beta = np.linalg.lstsq(self.X[controls], O[controls], rcond=None)[0]
+            adjustment = self.X @ beta
+            O = O - adjustment
         M, tau, U = covariance_PCA(
-            self.O,
+            O,
             self.Z,
             Omega=self.Omega,
             suggest_r=self.suggest_r,
@@ -444,7 +461,7 @@ class CovariancePCAPanelSolver(PanelSolver):
             seed=self.seed,
             fixed_effects=self.fixed_effects,
         )
-        res = CovariancePCAResult(baseline=M, tau=tau, U=U)
+        res = CovariancePCAResult(baseline=M + adjustment, tau=tau, U=U)
         res.O = self.O
         res.Z = self.Z
         return res
