@@ -59,11 +59,11 @@ class SDIDPanelSolver(PanelSolver):
         Observed outcome panel.
     Z : ndarray, shape (N, T)
         Binary treatment mask. Once treatment starts for a unit, it must remain on.
-    X_cov : ndarray, shape (N, T, P), optional
+    X : ndarray, shape (N, T, P), optional
         Exogenous time-varying covariates.
     """
 
-    def __init__(self, O=None, Z=None, X_cov=None):
+    def __init__(self, O=None, Z=None, X=None):
         if O is None or Z is None:
             raise ValueError("O and Z must be provided.")
 
@@ -86,10 +86,10 @@ class SDIDPanelSolver(PanelSolver):
         self._Z_raw = Z_raw
         self.O = O.copy()
         self.X = O.copy()
-        self.X_cov = None if X_cov is None else np.asarray(X_cov, dtype=float)
+        self.covariates = None if X is None else np.asarray(X, dtype=float)
 
-        if self.X_cov is not None and (self.X_cov.ndim != 3 or self.X_cov.shape[:2] != O.shape):
-            raise ValueError("X_cov must have shape (N, T, P) with first two dimensions matching O.")
+        if self.covariates is not None and (self.covariates.ndim != 3 or self.covariates.shape[:2] != O.shape):
+            raise ValueError("X must have shape (N, T, P) with first two dimensions matching O.")
 
         self._preprocess_treatment()
 
@@ -122,7 +122,7 @@ class SDIDPanelSolver(PanelSolver):
         """Project outcomes on covariates using never-treated donors at each time."""
         adjustment = np.zeros_like(self.O)
         for t in range(self.O.shape[1]):
-            X_t = np.column_stack([np.ones(len(self.O)), self.X_cov[:, t, :]])
+            X_t = np.column_stack([np.ones(len(self.O)), self.covariates[:, t, :]])
             beta = np.linalg.lstsq(X_t[self.donor_units], self.O[self.donor_units, t], rcond=None)[0]
             adjustment[:, t] = X_t @ beta
         self.X = self.O - adjustment
@@ -253,7 +253,7 @@ class SDIDPanelSolver(PanelSolver):
         fitted surfaces, so shared diagnostics stay defined.
         """
         self.X = self.O.copy()
-        adjustment = self.adjust_for_covariates() if self.X_cov is not None else 0
+        adjustment = self.adjust_for_covariates() if self.covariates is not None else 0
 
         N, T = self.X.shape
         M_global = np.full_like(self.X, np.nan, dtype=float)
@@ -333,5 +333,5 @@ class SDIDPanelSolver(PanelSolver):
 
 
 # backward compatibility
-def SDID(O, Z, X_cov=None):
-    return SDIDPanelSolver(O, Z, X_cov=X_cov).fit().tau
+def SDID(O, Z, X=None):
+    return SDIDPanelSolver(O, Z, X=X).fit().tau
