@@ -154,6 +154,14 @@ def test_estimator(solver):
         assert not np.any(train & valid)
         np.testing.assert_array_equal(train | valid, omega)
         O = rng.normal(size=Z.shape) + 2 * Z
+        with pytest.raises(ValueError, match="only consist"):
+            MCNNMPanelSolver(O, Z + 2)
+        with pytest.raises(ValueError, match="whole row"):
+            MCNNMPanelSolver(O, np.ones_like(Z))
+        with pytest.raises(ValueError, match="list_l"):
+            MCNNMPanelSolver(O, Z).fit(cross_validation=False)
+        with pytest.raises(ValueError, match="Bootstrap"):
+            MCNNMPanelSolver(O, Z).fit(cross_validation=False, list_l=[1.], bootstrap=1)
         result = MCNNMPanelSolver(O, Z, Omega=omega).fit(K=2)
         assert np.isfinite(result.tau)
         # Suggested rank follows a different regularization path from CV.
@@ -165,6 +173,47 @@ def test_estimator(solver):
         assert np.isfinite(result.tau)
 
 
+    if solver is SDIDPanelSolver:
+        for outcomes, mask, covariates, message in (
+            (None, Z, None, "provided"),
+            (baseline[:, :, None], Z, None, "shape"),
+            (baseline, Z[:, :-1], None, "same shape"),
+            (baseline, Z + 2, None, "0/1"),
+            (baseline, Z, X, "X must have shape"),
+        ):
+            with pytest.raises(ValueError, match=message):
+                SDIDPanelSolver(outcomes, mask, X=covariates)
+    if solver is CovariancePCAPanelSolver:
+        from causaltensor.cauest.CovariancePCA import covariance_PCA
+        O = baseline + 5 * Z
+        for mask, options, message in (
+            (Z[:, :-1], {}, "same shape"),
+            (np.zeros_like(Z), {}, "treated entry"),
+            (Z, {"Omega": np.zeros_like(Z)}, "No control"),
+            (Z, {"fixed_effects": "invalid"}, "fixed_effects"),
+            (Z, {"rank_selection": "invalid"}, "rank_selection"),
+            (Z, {"spectrum_cut": 0}, "spectrum_cut"),
+            (Z, {"rank_selection": "cv", "cv_folds": 0}, "cv_folds"),
+            (Z, {"rank_selection": "cv", "rank_penalty_lambda": -1}, "rank_penalty"),
+            (Z, {"suggest_r": 100}, "suggest_r"),
+        ):
+            with pytest.raises(ValueError, match=message):
+                covariance_PCA(O, mask, **options)
+    if solver is OLSSCPanelSolver:
+        import cvxpy as cp
+        from unittest.mock import patch
+        from causaltensor.cauest.OLSSyntheticControl import _solve_simplex_qp
+
+        solve = cp.Problem.solve
+
+        def without_clarabel(problem, *args, **kwargs):
+            if kwargs.get("solver") == cp.CLARABEL:
+                raise cp.SolverError("unavailable")
+            return solve(problem, *args, **kwargs)
+
+        with patch.object(cp.Problem, "solve", without_clarabel):
+            weights = _solve_simplex_qp(np.eye(3), np.array([0.2, 0.3, 0.5]))
+        np.testing.assert_allclose(weights, [0.2, 0.3, 0.5], atol=1e-4)
     if solver is RSCPanelSolver:
         from causaltensor.cauest.RobustSyntheticControl import stagger_pattern_RSC, robust_synthetic_control
         rng = np.random.default_rng(8)
@@ -212,6 +261,14 @@ def test_result_diagnostics():
     assert result.treated_pre_exposure_rmse == 0
     assert result.rmspe_ratio is None
     assert np.isfinite(result.untreated_r2)
+    assert result.pre_exposure_rmse == pytest.approx(np.sqrt(6 / 5))
+    with pytest.raises(ValueError, match="O and baseline"):
+        Result(tau=1).plot_actual_vs_counterfactual(0)
+    missing_z = Result(baseline=M, tau=1)
+    missing_z.O = O
+    with pytest.raises(ValueError, match="Z"):
+        missing_z.plot_actual_vs_counterfactual(0)
+    Result(tau=np.array([1., 2.]), std_tau=np.array([0.1, 0.2])).summary()
     Z[0] = [0, 1, 0]
     assert result.z_pattern == "non-monotone"
     Z[:] = 0
