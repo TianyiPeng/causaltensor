@@ -165,9 +165,10 @@ def robust_synthetic_control(O, Z, suggest_r=-1):
 class RSCResult(Result):
     """Result container for :class:`RSCPanelSolver`."""
 
-    def __init__(self, baseline=None, tau=None):
+    def __init__(self, baseline=None, tau=None, individual_te=None):
         super().__init__(baseline=baseline, tau=tau)
         self.M = baseline  # fitted counterfactual panel
+        self.individual_te = individual_te
 
     def _summary_internals(self):
         import numpy as _np
@@ -213,7 +214,7 @@ class RSCPanelSolver(PanelSolver):
         self.suggest_r = suggest_r
         self.X = None if X is None else np.asarray(X, dtype=float)
 
-    def fit(self):
+    def fit(self, pval=False):
         """
         Run the RSC algorithm.
 
@@ -222,6 +223,8 @@ class RSCPanelSolver(PanelSolver):
         RSCResult
             ``.tau``     — ATT estimate (float)
             ``.baseline`` / ``.M`` — fitted counterfactual panel (ndarray)
+
+        Set ``pval=True`` for approximate unit-level in-space placebo p-values.
         """
         O = self.O
         adjustment = 0
@@ -235,4 +238,35 @@ class RSCPanelSolver(PanelSolver):
         res = RSCResult(baseline=Mhat, tau=tau)
         res.O = self.O
         res.Z = self.Z
+        if pval:
+            res.individual_te = self.placebo_test(Mhat)
+            res.inference_method = "unit placebo p-values (approximate)"
         return res
+
+    def placebo_test(self, baseline):
+        """Rank each unit's post/pre MSPE against leave-one-out donor placebos."""
+        def ratio(gap, start):
+            pre = np.mean(gap[:start] ** 2)
+            post = np.mean(gap[start:] ** 2)
+            return post / pre if pre else (np.inf if post else 0.0)
+
+        donors = np.where(np.all(self.Z == 0, axis=1))[0]
+        results, placebos = [], {}
+        for unit in np.where(np.any(self.Z != 0, axis=1))[0]:
+            start = int(np.where(self.Z[unit] != 0)[0][0])
+            if start not in placebos:
+                scores = []
+                for donor in donors:
+                    idx = np.append(donors[donors != donor], donor)
+                    z = np.zeros((len(idx), self.O.shape[1]))
+                    z[-1, start:] = 1
+                    X = None if self.X is None else self.X[idx]
+                    fit = RSCPanelSolver(self.O[idx], z, suggest_r=self.suggest_r, X=X).fit()
+                    scores.append(ratio(self.O[donor] - fit.baseline[-1], start))
+                placebos[start] = np.asarray(scores)
+            gap = self.O[unit] - baseline[unit]
+            tau = np.sum(self.Z[unit] * gap) / np.sum(self.Z[unit])
+            score = ratio(gap, start)
+            p = (1 + np.sum(placebos[start] >= score)) / (1 + len(donors))
+            results.append([unit, tau, float(p)])
+        return results

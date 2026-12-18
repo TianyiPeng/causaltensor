@@ -243,7 +243,7 @@ class SDIDPanelSolver(PanelSolver):
 
         return tau * scale, M * scale, w, l
 
-    def fit(self):
+    def fit(self, bootstrap=0, random_state=None):
         """
         Estimate ATT under block or staggered adoption.
 
@@ -251,6 +251,11 @@ class SDIDPanelSolver(PanelSolver):
         Staggered cohort effects are weighted by the number of treated unit-time cells.
         Donor rows of ``baseline`` use those same weights across cohort-specific
         fitted surfaces, so shared diagnostics stay defined.
+
+        Set ``bootstrap`` to the number of unit bootstrap draws to estimate the
+        standard error. Covariate adjustments and weights are refitted per draw.
+        Bootstrap inference requires at least two donors and two treated units
+        per adoption cohort.
         """
         self.X = self.O.copy()
         adjustment = self.adjust_for_covariates() if self.covariates is not None else 0
@@ -329,6 +334,20 @@ class SDIDPanelSolver(PanelSolver):
 
         res.O = self.O
         res.Z = self.Z
+        if bootstrap:
+            if bootstrap < 2 or len(self.donor_units) < 2 or any(len(units) < 2 for units in self.cohorts.values()):
+                raise ValueError("Bootstrap requires at least two draws, two donors, and two treated units per cohort.")
+            rng = np.random.default_rng(random_state)
+            draws = []
+            while len(draws) < bootstrap:
+                idx = rng.integers(N, size=N)
+                if not np.any(np.isin(idx, self.treat_units)) or not np.any(np.isin(idx, self.donor_units)):
+                    continue
+                X = None if self.covariates is None else self.covariates[idx]
+                draws.append(SDIDPanelSolver(self.O[idx], self.Z[idx], X=X).fit().tau)
+            res.covariance_tau = np.var(draws, ddof=1)
+            res.std_tau = np.sqrt(res.covariance_tau)
+            res.inference_method = "unit bootstrap"
         return res
 
 

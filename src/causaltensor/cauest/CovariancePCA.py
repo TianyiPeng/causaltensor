@@ -422,9 +422,14 @@ class CovariancePCAPanelSolver(PanelSolver):
         self.energy_tail_tol = float(energy_tail_tol)
         self.fixed_effects = str(fixed_effects).strip().lower()
 
-    def fit(self):
+    def fit(self, bootstrap=0, random_state=None):
         """
         Run the Covariance PCA algorithm.
+
+        Set ``bootstrap`` to at least 2 to estimate the ATT standard error by
+        resampling whole units and refitting. Units must be independent and
+        there must be enough treated units for the bootstrap to be informative.
+        ``random_state`` seeds the unit draws.
 
         Returns
         -------
@@ -464,4 +469,37 @@ class CovariancePCAPanelSolver(PanelSolver):
         res = CovariancePCAResult(baseline=M + adjustment, tau=tau, U=U)
         res.O = self.O
         res.Z = self.Z
+        if bootstrap:
+            if bootstrap < 2 or np.sum(np.any(self.Z != 0, axis=1)) < 2:
+                raise ValueError("Bootstrap requires at least two draws and two treated units.")
+            controls = self.Z == 0
+            if self.Omega is not None:
+                controls &= np.asarray(self.Omega, dtype=bool)
+            if np.any(np.any(self.Z != 0, axis=0) & ~controls.any(axis=0)):
+                raise ValueError("Bootstrap requires observed controls in treated periods.")
+            rng = np.random.default_rng(random_state)
+            n = len(self.O)
+            draws = []
+            while len(draws) < bootstrap:
+                idx = rng.integers(n, size=n)
+                if not np.any(self.Z[idx]):
+                    continue
+                X = None if self.X is None else self.X[idx]
+                omega = None if self.Omega is None else np.asarray(self.Omega)[idx]
+                controls = self.Z[idx] == 0
+                if omega is not None:
+                    controls &= omega.astype(bool)
+                if np.any(np.any(self.Z[idx] != 0, axis=0) & ~controls.any(axis=0)):
+                    continue
+                solver = CovariancePCAPanelSolver(
+                    self.O[idx], self.Z[idx], Omega=omega, suggest_r=self.suggest_r,
+                    seed=self.seed, rank_selection=self.rank_selection, spectrum_cut=self.spectrum_cut,
+                    cv_folds=self.cv_folds, cv_replicates=self.cv_replicates,
+                    rank_penalty_lambda=self.rank_penalty_lambda, energy_tail_tol=self.energy_tail_tol,
+                    fixed_effects=self.fixed_effects, X=X,
+                )
+                draws.append(solver.fit().tau)
+            res.covariance_tau = float(np.var(draws, ddof=1))
+            res.std_tau = float(np.sqrt(res.covariance_tau))
+            res.inference_method = "unit bootstrap"
         return res
