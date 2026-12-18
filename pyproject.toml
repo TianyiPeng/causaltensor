@@ -4,12 +4,12 @@ version = "0.1.12"
 description = "Package for causal inference in panels"
 authors = ["Tianyi Peng <tianyipeng95@gmail.com>",
            "Arushi Jain <arushijain1154@gmail.com>"]
-license = "MIT"
+license = "Apache-2.0"
 readme = "README.md"
 homepage = "https://github.com/TianyiPeng/causaltensor"
 repository = "https://github.com/TianyiPeng/causaltensor"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
@@ -51,3 +51,9 @@ ipykernel = "^6.29.0"
 [build-system]
 requires = ["poetry-core>=1.0.0"]
 build-backend = "poetry.core.masonry.api"
+[tool.coverage.report]
+omit = [
+    '*/analysis/*',
+    '*/datasets/raw/*',
+    '*/legacy/*',
+]
