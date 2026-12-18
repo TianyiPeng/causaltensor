@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Covariance-based matrix completion with a PCA-style factor structure
 (Xiong & Pelger, 2019).
@@ -369,6 +370,8 @@ class CovariancePCAPanelSolver(PanelSolver):
         Penalty on ``r`` added to averaged CV loss when ``rank_selection=='cv'``.
     energy_tail_tol : float, optional
         Covariance spectral tail cutoff (CV scan + spectral clipping).
+    X : ndarray, shape (N, T, K), optional
+        Covariates adjusted on observed untreated cells before PCA.
     fixed_effects : {'two-way', 'none'}, optional
         Whether to subtract two-way FE on ``(1-Z) ⊙ Omega`` before the
         low-rank covariance step. Default ``'two-way'`` aligns with
@@ -404,8 +407,10 @@ class CovariancePCAPanelSolver(PanelSolver):
         rank_penalty_lambda=0.0,
         energy_tail_tol=1e-3,
         fixed_effects="two-way",
+        X=None,
     ):
         self.O = np.asarray(O, dtype=float)
+        self.X = None if X is None else np.asarray(X, dtype=float)
         self.Z = np.asarray(Z, dtype=float)
         self.Omega = Omega
         self.suggest_r = suggest_r
@@ -418,9 +423,14 @@ class CovariancePCAPanelSolver(PanelSolver):
         self.energy_tail_tol = float(energy_tail_tol)
         self.fixed_effects = str(fixed_effects).strip().lower()
 
-    def fit(self):
+    def fit(self, bootstrap=0, random_state=None):
         """
         Run the Covariance PCA algorithm.
+
+        Set ``bootstrap`` to at least 2 to estimate the ATT standard error by
+        resampling whole units and refitting. Units must be independent and
+        there must be enough treated units for the bootstrap to be informative.
+        ``random_state`` seeds the unit draws.
 
         Returns
         -------
@@ -429,8 +439,21 @@ class CovariancePCAPanelSolver(PanelSolver):
             ``.baseline`` / ``.M`` — low-rank counterfactual panel (ndarray)
             ``.U``       — left factor matrix (ndarray, N × r)
         """
+        O = self.O
+        adjustment = 0
+        if self.X is not None:
+            controls = self.Z == 0
+            if self.Omega is not None:
+                controls &= np.asarray(self.Omega, dtype=bool)
+            fe = FixedEffectPanelSolver(X=self.X, Omega=controls, fixed_effects="two-way") if self.fixed_effects == "two-way" else None
+            if fe is not None:
+                beta = fe.fit(O).beta
+            else:
+                beta = np.linalg.lstsq(self.X[controls], O[controls], rcond=None)[0]
+            adjustment = self.X @ beta
+            O = O - adjustment
         M, tau, U = covariance_PCA(
-            self.O,
+            O,
             self.Z,
             Omega=self.Omega,
             suggest_r=self.suggest_r,
@@ -444,7 +467,40 @@ class CovariancePCAPanelSolver(PanelSolver):
             seed=self.seed,
             fixed_effects=self.fixed_effects,
         )
-        res = CovariancePCAResult(baseline=M, tau=tau, U=U)
+        res = CovariancePCAResult(baseline=M + adjustment, tau=tau, U=U)
         res.O = self.O
         res.Z = self.Z
+        if bootstrap:
+            if bootstrap < 2 or np.sum(np.any(self.Z != 0, axis=1)) < 2:
+                raise ValueError("Bootstrap requires at least two draws and two treated units.")
+            controls = self.Z == 0
+            if self.Omega is not None:
+                controls &= np.asarray(self.Omega, dtype=bool)
+            if np.any(np.any(self.Z != 0, axis=0) & ~controls.any(axis=0)):
+                raise ValueError("Bootstrap requires observed controls in treated periods.")
+            rng = np.random.default_rng(random_state)
+            n = len(self.O)
+            draws = []
+            while len(draws) < bootstrap:
+                idx = rng.integers(n, size=n)
+                if not np.any(self.Z[idx]):
+                    continue
+                X = None if self.X is None else self.X[idx]
+                omega = None if self.Omega is None else np.asarray(self.Omega)[idx]
+                controls = self.Z[idx] == 0
+                if omega is not None:
+                    controls &= omega.astype(bool)
+                if np.any(np.any(self.Z[idx] != 0, axis=0) & ~controls.any(axis=0)):
+                    continue
+                solver = CovariancePCAPanelSolver(
+                    self.O[idx], self.Z[idx], Omega=omega, suggest_r=self.suggest_r,
+                    seed=self.seed, rank_selection=self.rank_selection, spectrum_cut=self.spectrum_cut,
+                    cv_folds=self.cv_folds, cv_replicates=self.cv_replicates,
+                    rank_penalty_lambda=self.rank_penalty_lambda, energy_tail_tol=self.energy_tail_tol,
+                    fixed_effects=self.fixed_effects, X=X,
+                )
+                draws.append(solver.fit().tau)
+            res.covariance_tau = float(np.var(draws, ddof=1))
+            res.std_tau = float(np.sqrt(res.covariance_tau))
+            res.inference_method = "unit bootstrap"
         return res

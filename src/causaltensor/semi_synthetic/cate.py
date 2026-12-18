@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Semi-synthetic CATE evaluation from a fitted untreated surface.
 

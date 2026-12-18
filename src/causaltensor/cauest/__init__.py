@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from .DebiasConvex import *
 from .DID import *
 from .SDID import SDID, SDIDPanelSolver

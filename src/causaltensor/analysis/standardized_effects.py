@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Standardized effect magnitudes for the semi-synthetic control baselines.
 

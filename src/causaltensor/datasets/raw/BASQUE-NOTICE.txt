@@ -1,0 +1,12 @@
+Basque regional panel
+
+Core columns match the basque dataset distributed with Synth:
+https://github.com/cran/Synth/blob/master/data/basque.rda
+https://cran.r-project.org/package=Synth
+
+Synth is distributed under GPL (>= 2). This dataset is distributed under
+GPL version 3; see GPL-3.0.txt. The copy here uses normalized column names
+and includes additional derived columns.
+
+Source study: Abadie and Gardeazabal (2003), The Economic Costs of Conflict:
+A Case Study of the Basque Country, American Economic Review 93(1), 113-132.

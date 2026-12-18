@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 from causaltensor.cauest.result import Result
 from causaltensor.utils.linalg import transform_to_3D

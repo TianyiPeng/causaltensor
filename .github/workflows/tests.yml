@@ -1,0 +1,80 @@
+name: Tests
+
+on:
+  push:
+    branches-ignore: [coverage-badge]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.10', '3.12']
+    runs-on: ${{ matrix.os }}
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e . pytest pytest-cov build
+      - run: python -m pytest src/causaltensor/tests --cov=causaltensor --cov-report=term-missing --cov-report=xml
+      - name: Save coverage report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+      - run: python -m build
+      - name: Verify wheel installation
+        shell: bash
+        run: |
+          python -m pip uninstall -y causaltensor
+          python -m pip install --no-deps dist/*.whl
+          cd "${RUNNER_TEMP}"
+          python -c "from causaltensor.datasets import PanelDataset; print(PanelDataset.from_builtin('pwt').O.shape)"
+
+  badge:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: ${{ runner.temp }}/coverage
+      - name: Publish coverage badge data
+        run: |
+          python - <<'PYTHON'
+          import json
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          rate = float(ET.parse(temp / "coverage" / "coverage.xml").getroot().attrib["line-rate"])
+          badge = {"schemaVersion": 1, "label": "coverage", "message": f"{rate:.0%}",
+                   "color": "brightgreen" if rate >= 0.9 else "orange"}
+          (temp / "coverage.json").write_text(json.dumps(badge) + "\n", encoding="utf-8")
+          PYTHON
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --heads origin coverage-badge | grep -q .; then
+            git fetch origin coverage-badge
+            git switch -C coverage-badge FETCH_HEAD
+          else
+            git switch --orphan coverage-badge
+          fi
+          cp "$RUNNER_TEMP/coverage.json" coverage.json
+          git add coverage.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update coverage badge"
+            git push origin coverage-badge
+          fi

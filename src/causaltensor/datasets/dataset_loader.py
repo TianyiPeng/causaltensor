@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Dataset Loader for CausalTensor
 
@@ -157,7 +158,7 @@ def create_x_dataframe(df: pd.DataFrame, Y_df: pd.DataFrame, index_col: str, tim
 
 def load_dataset(
     dataset_name: str,
-    datasets_path: str = "src/causaltensor/datasets/raw/",
+    datasets_path: str | None = None,
     **kwargs: Any,
 ) -> Tuple[pd.DataFrame, Optional[pd.DataFrame], Optional[pd.DataFrame]]:
     """
@@ -203,6 +204,14 @@ def load_dataset(
     except KeyError as exc:
         available = ", ".join(DATASET_BUILDERS.keys())
         raise ValueError(f"Unknown dataset '{dataset_name}'. Available datasets: {available}") from exc
+    datasets_path = _RAW_DATA_DIR if datasets_path is None else os.fspath(datasets_path)
+    datasets_path = os.path.join(datasets_path, "")
+    filename = DATASET_FILES[dataset_name]
+    if not os.path.isfile(os.path.join(datasets_path, filename)):
+        raise FileNotFoundError(
+            f"Data for '{dataset_name}' is not bundled. Provide '{filename}' "
+            "in the directory passed as datasets_path."
+        )
     return loader(datasets_path, **kwargs)
 
 
@@ -539,6 +548,7 @@ def _load_retailrocket_dataset(
     return Y_df, None, None
 
 
+# Official source: https://www.dunnhumby.com/source-files/ (The Complete Journey)
 def _load_dunnhumby_dataset(
     datasets_path: str,
     n_units: Optional[int] = 2500,
@@ -591,6 +601,7 @@ def _load_truus_dataset(
     return Y_df, None, None
 
 
+# Official source: https://grouplens.org/datasets/movielens/100k/
 def _load_movielens_dataset(
     datasets_path: str,
     n_units: Optional[int] = 2500,
@@ -618,6 +629,7 @@ def _load_movielens_dataset(
     return Y_df, None, None
 
 
+# Official source: https://www.upjohn.org/data-tools/employment-research-data-center/assisting-unemployment-insurance-claimants-long-term-impact-job-search-assistance-demonstration
 def _load_jsa_dc(datasets_path: str) -> Tuple[pd.DataFrame, pd.DataFrame, None]:
     """D.C. Job Search Assistance RCT, 1996Q1 CONTROL vs SJSA.
 
@@ -646,6 +658,24 @@ def _load_jsa_dc(datasets_path: str) -> Tuple[pd.DataFrame, pd.DataFrame, None]:
     treated = cohort["sample"].to_numpy() == "SJSA"
     Z_df.iloc[treated, len(pre):] = 1.0
     return Y_df, Z_df, None
+
+
+DATASET_FILES = {
+    "smoking": "smoking.rda",
+    "basque": "basque.rda",
+    "german_reunification": "german_reunification.csv",
+    "texas": "texas.rda",
+    "pwt": "PWT.csv",
+    "pwt_spain_eu": "PWT.csv",
+    "pwt_chile_trade": "PWT.csv",
+    "pwt_korea_democracy": "PWT.csv",
+    "pwt_norway_oil": "PWT.csv",
+    "retailrocket": "retailrocket_filtered.csv",
+    "dunnhumby": "dunnhumby_filtered.csv",
+    "truus": "truus.csv",
+    "movielens": "movielens.data",
+    "jsa_dc": "jsapubdc.dta",
+}
 
 
 DATASET_BUILDERS: Dict[str, Callable[[str], Tuple[pd.DataFrame, Optional[pd.DataFrame], Optional[pd.DataFrame]]]] = {

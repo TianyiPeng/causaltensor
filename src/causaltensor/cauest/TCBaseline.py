@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Contemporaneous treated-minus-control baseline estimator."""
 
 from __future__ import annotations

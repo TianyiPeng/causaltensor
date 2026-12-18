@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 from causaltensor.cauest.result import Result, _fmt_coefs, _fmt_fe
 from causaltensor.cauest.panel_solver import PanelSolver
@@ -5,8 +6,11 @@ from causaltensor.cauest.panel_solver import FixedEffectPanelSolver
 
 class DIDResult(Result):
     def __init__(self, baseline=None, tau=None, beta=None, row_fixed_effects=None,
-                 column_fixed_effects=None, return_tau_scalar=False):
-        super().__init__(baseline=baseline, tau=tau, return_tau_scalar=return_tau_scalar)
+                 column_fixed_effects=None, return_tau_scalar=False, covariance_tau=None):
+        super().__init__(baseline=baseline, tau=tau, return_tau_scalar=return_tau_scalar,
+                         covariance_tau=covariance_tau,
+                         std_tau=np.sqrt(np.diag(covariance_tau)) if covariance_tau is not None else None,
+                         inference_method="unit-clustered CR0" if covariance_tau is not None else None)
         self.beta = beta
         self.row_fixed_effects = row_fixed_effects
         self.column_fixed_effects = column_fixed_effects
@@ -97,8 +101,14 @@ class DIDPanelSolver(PanelSolver):
         k = self.Z.shape[2]
         tau = res_fe.beta[:k]
         beta = res_fe.beta[k:] if self.X is not None else None
+        design = self.fixed_effects_solver.demean_X
+        design = design * self.fixed_effects_solver.Omega[:, :, None]
+        residual = O - res_fe.fitted_value
+        scores = np.sum(design * residual[:, :, None], axis=1)
+        bread = np.linalg.inv(design.reshape(-1, design.shape[2]).T @ design.reshape(-1, design.shape[2]))
+        covariance_tau = (bread @ (scores.T @ scores) @ bread)[:k, :k]
         res = DIDResult(baseline=res_fe.fitted_value - np.sum(self.Z * np.asarray(tau).reshape(1, 1, -1),axis=2,), 
-                        tau=tau, 
+                        tau=tau, covariance_tau=covariance_tau,
                         beta=beta,
                         row_fixed_effects=res_fe.row_fixed_effects,
                         column_fixed_effects=res_fe.column_fixed_effects,

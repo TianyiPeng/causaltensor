@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+from math import erfc, sqrt
+from statistics import NormalDist
+
 import numpy as np
 
 
@@ -32,6 +36,25 @@ class Result:
                 self.covariance_tau = float(np.asarray(self.covariance_tau).ravel()[0])
             if self.std_tau is not None:
                 self.std_tau = float(np.asarray(self.std_tau).ravel()[0])
+
+    def normal_ci(self, level=0.95):
+        """Two-sided normal-approximation interval using std_tau, or None."""
+        if not 0 < level < 1:
+            raise ValueError("level must be between 0 and 1.")
+        if self.std_tau is None or self.tau is None:
+            return None
+        z = NormalDist().inv_cdf((1 + level) / 2)
+        tau, se = np.asarray(self.tau), np.asarray(self.std_tau)
+        return tau - z * se, tau + z * se
+
+    def normal_pvalue(self, null=0):
+        """Two-sided normal-approximation p-value, or None when SE is unavailable."""
+        if self.std_tau is None or self.tau is None:
+            return None
+        delta, se = np.broadcast_arrays(np.abs(np.asarray(self.tau) - null), self.std_tau)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z = np.where(se == 0, np.where(delta == 0, 0., np.inf), delta / se)
+        return np.vectorize(erfc, otypes=[float])(z / sqrt(2))[()]
 
     # ------------------------------------------------------------------ #
     #  Core derived arrays                                                 #
@@ -295,6 +318,10 @@ class Result:
         lines.append(f"  {'ATT (tau)':<26s}: {_fmt(self.tau)}")
         if self.std_tau is not None:
             lines.append(f"  {'Std dev (tau)':<26s}: {_fmt(self.std_tau)}")
+            ci = self.normal_ci()
+            if ci is not None:
+                lines.append(f"  {'95% normal CI':<26s}: [{_fmt(ci[0])}, {_fmt(ci[1])}]")
+                lines.append(f"  {'Normal p-value (tau=0)':<26s}: {_fmt(self.normal_pvalue())}")
         if self.inference_method is not None:
             lines.append(f"  {'Inference method':<26s}: {self.inference_method}")
 

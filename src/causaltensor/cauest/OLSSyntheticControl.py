@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Synthetic control via constrained least squares (Abadie-Diamond-Hainmueller style).
 
@@ -128,15 +129,11 @@ class OLSSCPanelSolver(PanelSolver):
     X : ndarray, shape (N, K), optional
         Time-invariant covariates per unit (same row order as ``Y``).
     pval : bool, optional
-        If True, run a placebo-style comparison and attach approximate p-values
-        to unit-level effects. Only supported when ``X is None`` (no covariates).
+        If True, compare post/pre RMSPE ratios with donor placebos and attach
+        approximate p-values to unit-level effects.
     """
 
     def __init__(self, Y, Z, X=None, pval=False):
-        if pval and X is not None:
-            raise ValueError(
-                "pval=True is only supported when X is None (no covariates)."
-            )
         self._O_raw = np.asarray(Y, dtype=float)   # (N, T) original outcome panel
         self._Z_raw = np.asarray(Z, dtype=float)   # (N, T) original treatment mask
         # All internal logic uses (T, N) convention; transpose (N, T) inputs once here.
@@ -231,6 +228,13 @@ class OLSSCPanelSolver(PanelSolver):
         y_t = Y1[:T0]
 
         if X1 is not None:
+            # Match pre-treatment outcomes and unit predictors on comparable scales.
+            X1 = np.concatenate([y_t, X1])
+            X0 = np.vstack([y_c, X0])
+            scale = np.std(np.column_stack([X1, X0]), axis=1)
+            scale[scale == 0] = 1
+            X1 = X1 / scale
+            X0 = X0 / scale[:, None]
             # Covariate path: alternate between optimising W (donor weights) and
             # V (predictor importance weights).  V lives in a low-dimensional
             # space (K covariates), so the outer loop over V stays with SLSQP;
@@ -267,23 +271,15 @@ class OLSSCPanelSolver(PanelSolver):
         return M, tau, W, V
 
     def fit(self):
-        """
-        Estimate counterfactuals and (optional) unit-level placebo p-values.
+        """Estimate counterfactuals and optional unit-level placebo p-values.
 
         Returns
         -------
         OLSSCResult
-            ``.tau``             — average ATT across treated units (float).
-            ``.baseline`` / ``.M`` — counterfactual panel (N × T).
-            ``.beta``            — list of simplex donor-weight vectors, one per
-              treated unit (each of length ``n_control``).
-              Access: ``result.beta[i]`` for the i-th treated unit.
-            ``.individual_te``   — list of ``[unit_idx, tau_hat]`` (extended to
-              ``[unit_idx, tau_hat, p_value]`` when ``pval=True``).
-            ``.control_units``   — row indices of donor units (list[int]).
-            ``.treatment_units`` — row indices of treated units (list[int]).
-            ``.V``               — predictor importance weights (list) when
-              covariates are passed; empty list otherwise.
+            The ATT in ``tau``, counterfactual panel in ``baseline``, donor
+            weights in ``beta``, and unit effects in ``individual_te``.
+            ``control_units`` and ``treatment_units`` contain row indices.
+            ``V`` contains predictor weights when covariates are supplied.
         """
         T = len(self.Y1)
         V = []
@@ -322,7 +318,7 @@ class OLSSCPanelSolver(PanelSolver):
         tau = weighted_tau_sum / total_treated_cells
 
         if self.pval:
-            self.individual_te = self.permutation_test()
+            self.individual_te = self.permutation_test(M)
 
         res = OLSSCResult(
             baseline=M.T,  # return (N, T) to match all other solvers
@@ -335,45 +331,37 @@ class OLSSCPanelSolver(PanelSolver):
         )
         res.O = self._O_raw
         res.Z = self._Z_raw
+        if self.pval:
+            res.inference_method = "unit placebo p-values (approximate)"
         return res
 
-    def permutation_test(self):
+    def permutation_test(self, M):
+        """Compare each treated unit's post/pre MSPE ratio with donor placebos.
+
+        Placebos use the same adoption time and covariates. These are approximate
+        in-space placebo p-values for individual units.
         """
-        Placebo effects for each control unit vs other controls; rank-based p-values.
+        def ratio(gap, start):
+            pre = np.mean(gap[:start] ** 2)
+            post = np.mean(gap[start:] ** 2)
+            return post / pre if pre else (np.inf if post else 0.0)
 
-        For every control column, treat it as a pseudo-treated unit, rebuild
-        synthetic-control weights using the remaining donors, and record the
-        implied post-period gap. Ranks treated vs control gaps to assign
-        ``p ≈ (rank)/(n)`` for each treated unit.
-
-        Returns
-        -------
-        list of list
-            Rows ``[unit_index, tau_hat, approximate_p]`` for treated units only,
-            sorted by unit index.
-        """
-        T = len(self.Y1)
-        individual_te_control = []
-        for i, cu in enumerate(self.control_units):
-            Y1_s = self.Y0[:, i].reshape((T,))
-            Y0_loo = np.hstack((self.Y0[:, :i], self.Y0[:, i + 1 :]))
-            # Placebo units are never treated; use the global earliest T0 as their cutoff.
-            _, tau_s, _, _ = self.ols_inference(Y1_s, Y0_loo, self.T0)
-            individual_te_control.append([cu, tau_s])
-
-        sorted_te = sorted(
-            self.individual_te + individual_te_control,
-            key=lambda x: abs(x[1]),
-            reverse=True,
-        )
-        n = len(sorted_te)
-        p_values = []
-        treat_set = set(self.treatment_units)
-        for i, unit_te in enumerate(sorted_te):
-            if unit_te[0] in treat_set:
-                p_values.append(unit_te + [round((i + 1) / n, 4)])
-        p_values = sorted(p_values, key=lambda x: x[0])
-        return p_values
+        placebos = {}
+        results = []
+        for j, (unit, start) in enumerate(zip(self.treatment_units, self.T0_units)):
+            if start not in placebos:
+                scores = []
+                for i in range(len(self.control_units)):
+                    keep = np.arange(len(self.control_units)) != i
+                    X1 = None if self.X is None else self.X0[:, i]
+                    X0 = None if self.X is None else self.X0[:, keep]
+                    pred, _, _, _ = self.ols_inference(self.Y0[:, i], self.Y0[:, keep], start, X1, X0)
+                    scores.append(ratio(self.Y0[:, i] - pred, start))
+                placebos[start] = np.asarray(scores)
+            score = ratio(self.Y[:, unit] - M[:, unit], start)
+            p = (1 + np.sum(placebos[start] >= score)) / (1 + len(self.control_units))
+            results.append([unit, self.individual_te[j][1], float(p)])
+        return results
 
 
 def ols_synthetic_control(O, Z, X=None):

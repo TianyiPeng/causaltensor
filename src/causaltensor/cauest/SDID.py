@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 import cvxpy as cp
 
@@ -59,11 +60,11 @@ class SDIDPanelSolver(PanelSolver):
         Observed outcome panel.
     Z : ndarray, shape (N, T)
         Binary treatment mask. Once treatment starts for a unit, it must remain on.
-    X_cov : ndarray, shape (N, T, P), optional
+    X : ndarray, shape (N, T, P), optional
         Exogenous time-varying covariates.
     """
 
-    def __init__(self, O=None, Z=None, X_cov=None):
+    def __init__(self, O=None, Z=None, X=None):
         if O is None or Z is None:
             raise ValueError("O and Z must be provided.")
 
@@ -84,11 +85,12 @@ class SDIDPanelSolver(PanelSolver):
 
         self.Z = self.Z[:, :, 0]
         self._Z_raw = Z_raw
+        self.O = O.copy()
         self.X = O.copy()
-        self.X_cov = None if X_cov is None else np.asarray(X_cov, dtype=float)
+        self.covariates = None if X is None else np.asarray(X, dtype=float)
 
-        if self.X_cov is not None and (self.X_cov.ndim != 3 or self.X_cov.shape[:2] != O.shape):
-            raise ValueError("X_cov must have shape (N, T, P) with first two dimensions matching O.")
+        if self.covariates is not None and (self.covariates.ndim != 3 or self.covariates.shape[:2] != O.shape):
+            raise ValueError("X must have shape (N, T, P) with first two dimensions matching O.")
 
         self._preprocess_treatment()
 
@@ -118,17 +120,14 @@ class SDIDPanelSolver(PanelSolver):
         self.starting_time = next(iter(self.cohorts)) if len(self.cohorts) == 1 else None
 
     def adjust_for_covariates(self):
-        """Residualise outcomes against X_cov separately at each time period."""
-        n, T = self.X.shape
-        X_resid = np.zeros_like(self.X)
-
-        for t in range(T):
-            X_t = self.X_cov[:, t, :]
-            X_t_aug = np.concatenate([np.ones((n, 1)), X_t], axis=1)
-            beta_t, _, _, _ = np.linalg.lstsq(X_t_aug, self.X[:, t], rcond=None)
-            X_resid[:, t] = self.X[:, t] - X_t_aug @ beta_t
-
-        self.X = X_resid
+        """Project outcomes on covariates using never-treated donors at each time."""
+        adjustment = np.zeros_like(self.O)
+        for t in range(self.O.shape[1]):
+            X_t = np.column_stack([np.ones(len(self.O)), self.covariates[:, t, :]])
+            beta = np.linalg.lstsq(X_t[self.donor_units], self.O[self.donor_units, t], rcond=None)[0]
+            adjustment[:, t] = X_t @ beta
+        self.X = self.O - adjustment
+        return adjustment
 
     @staticmethod
     def _solve_all_steps(X, Z, treat_units, donor_units, starting_time):
@@ -245,7 +244,7 @@ class SDIDPanelSolver(PanelSolver):
 
         return tau * scale, M * scale, w, l
 
-    def fit(self):
+    def fit(self, bootstrap=0, random_state=None):
         """
         Estimate ATT under block or staggered adoption.
 
@@ -253,9 +252,14 @@ class SDIDPanelSolver(PanelSolver):
         Staggered cohort effects are weighted by the number of treated unit-time cells.
         Donor rows of ``baseline`` use those same weights across cohort-specific
         fitted surfaces, so shared diagnostics stay defined.
+
+        Set ``bootstrap`` to the number of unit bootstrap draws to estimate the
+        standard error. Covariate adjustments and weights are refitted per draw.
+        Bootstrap inference requires at least two donors and two treated units
+        per adoption cohort.
         """
-        if self.X_cov is not None:
-            self.adjust_for_covariates()
+        self.X = self.O.copy()
+        adjustment = self.adjust_for_covariates() if self.covariates is not None else 0
 
         N, T = self.X.shape
         M_global = np.full_like(self.X, np.nan, dtype=float)
@@ -318,7 +322,7 @@ class SDIDPanelSolver(PanelSolver):
             time_weights = None
 
         res = SDIDResult(
-            baseline=M_global,
+            baseline=M_global + adjustment,
             tau=tau,
             unit_weights=unit_weights,
             time_weights=time_weights,
@@ -329,11 +333,25 @@ class SDIDPanelSolver(PanelSolver):
             cohort_time_weights=cohort_time_weights,
         )
 
-        res.O = self.X
+        res.O = self.O
         res.Z = self.Z
+        if bootstrap:
+            if bootstrap < 2 or len(self.donor_units) < 2 or any(len(units) < 2 for units in self.cohorts.values()):
+                raise ValueError("Bootstrap requires at least two draws, two donors, and two treated units per cohort.")
+            rng = np.random.default_rng(random_state)
+            draws = []
+            while len(draws) < bootstrap:
+                idx = rng.integers(N, size=N)
+                if not np.any(np.isin(idx, self.treat_units)) or not np.any(np.isin(idx, self.donor_units)):
+                    continue
+                X = None if self.covariates is None else self.covariates[idx]
+                draws.append(SDIDPanelSolver(self.O[idx], self.Z[idx], X=X).fit().tau)
+            res.covariance_tau = np.var(draws, ddof=1)
+            res.std_tau = np.sqrt(res.covariance_tau)
+            res.inference_method = "unit bootstrap"
         return res
 
 
 # backward compatibility
-def SDID(O, Z, X_cov=None):
-    return SDIDPanelSolver(O, Z, X_cov=X_cov).fit().tau
+def SDID(O, Z, X=None):
+    return SDIDPanelSolver(O, Z, X=X).fit().tau

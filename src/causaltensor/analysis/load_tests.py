@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Load tests: wall time, **``rss_fit_peak_mb``**, ATT relative error on an N×T grid.
 

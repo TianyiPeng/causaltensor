@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # src/causaltensor/datasets/panel_dataset.py
 from __future__ import annotations
 

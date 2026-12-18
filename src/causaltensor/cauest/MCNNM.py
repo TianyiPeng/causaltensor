@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 from causaltensor.utils.linalg import transform_to_3D
 import causaltensor.utils.linalg as util
@@ -260,7 +261,7 @@ class MCNNMPanelSolver(PanelSolver):
         )
         self.return_tau_scalar = False
 
-    def fit(self, cross_validation=True, K=3, list_l=None):
+    def fit(self, cross_validation=True, K=3, list_l=None, bootstrap=0, random_state=None):
         """Fit the MC-NNM model.
 
         Parameters
@@ -274,6 +275,10 @@ class MCNNMPanelSolver(PanelSolver):
             Number of cross-validation folds (default 2).
         list_l : list of float or None, optional
             Candidate regularization values; auto-selected when None.
+        bootstrap : int, optional
+            Number of whole-unit bootstrap draws for the ATT standard error.
+        random_state : int or None, optional
+            Seed for the bootstrap draws.
 
         Returns
         -------
@@ -296,6 +301,24 @@ class MCNNMPanelSolver(PanelSolver):
                 raise ValueError("Provide list_l when cross_validation=False")
         res.O = self.O
         res.Z = self._Z_raw
+        if bootstrap:
+            if bootstrap < 2 or np.sum(np.any(self.Z, axis=1)) < 2:
+                raise ValueError("Bootstrap requires at least two draws and two treated units.")
+            rng = np.random.default_rng(random_state)
+            n = len(self.O)
+            draws = []
+            while len(draws) < bootstrap:
+                idx = rng.integers(n, size=n)
+                if not np.any(self.Z[idx]) or not np.all(self.Omega[idx].any(axis=1)) or not np.all(self.Omega[idx].any(axis=0)):
+                    continue
+                X = None if self.X is None else self.X[idx]
+                solver = MCNNMPanelSolver(self.O[idx], self._Z_raw[idx], X=X, Omega=self.raw_Omega[idx],
+                                          fixed_effects=self.fixed_effects,
+                                          demean_eps=self.demean_eps, demean_max_iter=self.demean_max_iter)
+                draws.append(solver.fit(cross_validation=cross_validation, K=K, list_l=list_l).tau)
+            res.covariance_tau = float(np.var(draws, ddof=1))
+            res.std_tau = float(np.sqrt(res.covariance_tau))
+            res.inference_method = "unit bootstrap"
         return res
 
     def solve_with_regularizer(self, O=None, l=None, M_init=None, eps=1e-7, max_iter=2000):
@@ -386,7 +409,7 @@ class MCNNMPanelSolver(PanelSolver):
                 raw_Omega, self.Z, p, rng
             )
             train_list.append(train_omega)
-            valid_list.append(valid_omega)
+            valid_list.append(valid_omega & self.Omega)
 
         if (len(list_l) == 0):# auto-selection of a list of regularization parameters
             _, s, _ = np.linalg.svd(O*self.Omega, full_matrices = False)

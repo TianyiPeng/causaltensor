@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 import causaltensor.utils.linalg as util
 from causaltensor.utils.linalg import transform_to_3D
@@ -81,6 +82,8 @@ class DCPanelSolver(PanelSolver):
         Binary treatment mask(s).  A single 2-D array is treated as one
         treatment; a 3-D array or list supports ``K`` simultaneous treatments
         (last dimension / list index = treatment index).
+    X : ndarray, shape (N, T, P), optional
+        Covariates projected out on untreated cells. Adjusted fits do not report SEs.
     suggest_r : int or None, optional
         If provided, fix the baseline rank to this value instead of selecting
         it automatically from the spectrum.  ``None`` (default) triggers
@@ -100,12 +103,13 @@ class DCPanelSolver(PanelSolver):
     >>> result.std       # sandwich standard deviation
     """
 
-    def __init__(self, O=None, Z=None, suggest_r=None):
+    def __init__(self, O=None, Z=None, suggest_r=None, X=None):
         super().__init__(Z)
         self.O = O
         self._Z_raw = np.asarray(Z, dtype=float)
         self.Z = transform_to_3D(Z)  # Z is (n1 x n2 x num_treat) numpy array
         self.suggest_R = suggest_r
+        self.X_cov = None if X is None else np.asarray(X, dtype=float)
         self.small_index, self.X, self.Xinv = self.prepare_OLS()
 
 
@@ -149,6 +153,18 @@ class DCPanelSolver(PanelSolver):
             ``baseline`` / ``M`` (de-biased counterfactual panel N x T),
             ``std`` (sandwich standard-deviation).
         """
+        if self.X_cov is not None:
+            controls = np.all(self.Z == 0, axis=2)
+            beta = np.linalg.lstsq(self.X_cov[controls], np.asarray(self.O)[controls], rcond=None)[0]
+            adjustment = self.X_cov @ beta
+            solver = DCPanelSolver(np.asarray(self.O) - adjustment, self._Z_raw, suggest_r=self.suggest_R)
+            fitted = solver.fit(suggest_r=suggest_r, auto_rank=auto_rank, spectrum_cut=spectrum_cut,
+                                method=method, method_non_neg=method_non_neg)
+            res = DCResult(baseline=fitted.baseline + adjustment, tau=fitted.tau, std=None)
+            res.O = self.O
+            res.Z = self._Z_raw
+            return res
+
         if suggest_r is not None:
             M, tau, std = self.DC_PR_with_suggested_rank(suggest_r=suggest_r, method=method, method_non_neg=method_non_neg)
         elif auto_rank:

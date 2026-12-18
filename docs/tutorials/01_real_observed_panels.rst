@@ -1,31 +1,24 @@
-Real Observed Panels
-====================
+Real Panel Estimation
+=====================
 
-**Notebook:** ``tutorials/guides/01_real_observed_panels.ipynb``
+**Notebook:** ``tutorials/01_real_observed_panels.ipynb``
 
-This tutorial applies all seven ``causaltensor`` estimators to three
-classic panel datasets included in the package:
+The guide loads the California smoking panel and estimates treatment effects
+with the seven panel estimators. Rows of ``O`` and ``Z`` are units and columns
+are periods. ``Z`` marks treated observations.
 
-* **Smoking** -- California Proposition 99 (Abadie & Gardeazabal, 2003)
-* **Basque** -- Basque terrorism economic impact (Abadie & Gardeazabal, 2003)
-* **Germany** -- German reunification (Abadie, Diamond & Hainmueller, 2015)
+.. code-block:: python
 
-Topics covered
---------------
+   from causaltensor.datasets import PanelDataset
+   from causaltensor.real import fit
 
-1. **Loading data** with :class:`~causaltensor.matlib.data.PanelDataset`.
-2. **Fitting estimators** -- instantiate each solver with ``(O, Z)`` and call
-   ``fit()``.
-3. **Counterfactual plots** -- interactive Plotly charts comparing actual vs.
-   estimated counterfactual outcome trajectories for the treated unit.
+   panel = PanelDataset.from_builtin("smoking")
+   result = fit(panel.O, panel.Z, "OLS_DID")
+   print(result.tau)
+   result.summary()
 
-Estimators demonstrated
------------------------
+The notebook also demonstrates covariate adjustment, available inference,
+and counterfactual plots. External datasets require a local directory passed
+as ``datasets_path`` to ``PanelDataset.from_builtin``.
 
-* :class:`~causaltensor.cauest.DID.DIDPanelSolver` (DID)
-* :class:`~causaltensor.cauest.SDID.SDIDPanelSolver` (SDID)
-* :class:`~causaltensor.cauest.DebiasConvex.DCPanelSolver` (DC-PR)
-* :class:`~causaltensor.cauest.MCNNM.MCNNMPanelSolver` (MC-NNM)
-* :class:`~causaltensor.cauest.CovariancePCA.CovariancePCAPanelSolver` (CovPCA)
-* :class:`~causaltensor.cauest.OLSSyntheticControl.OLSSCPanelSolver` (SC)
-* :class:`~causaltensor.cauest.RobustSyntheticControl.RSCPanelSolver` (RSC)
+See :doc:`/api` and :doc:`04_inspecting_results` for result details.

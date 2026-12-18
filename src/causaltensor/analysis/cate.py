@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 PWT Block CATE runner. The experiment itself is
 :func:`causaltensor.semi_synthetic.cate.run_cate`. This script loads the panel,

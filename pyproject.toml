@@ -1,15 +1,15 @@
 [tool.poetry]
 name = "causaltensor"
-version = "0.1.12"
+version = "0.2.0"
 description = "Package for causal inference in panels"
 authors = ["Tianyi Peng <tianyipeng95@gmail.com>",
            "Arushi Jain <arushijain1154@gmail.com>"]
-license = "MIT"
+license = "Apache-2.0"
 readme = "README.md"
 homepage = "https://github.com/TianyiPeng/causaltensor"
 repository = "https://github.com/TianyiPeng/causaltensor"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
@@ -42,12 +42,18 @@ static-plots = ["kaleido"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.1.1"
+pytest-cov = "^7.0.0"
 ipython = "^8.23.0"
 build = "^1.0.3"
-twine = "^5.0.0"
+twine = "^6.2"
 ipykernel = "^6.29.0"
 
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]
 build-backend = "poetry.core.masonry.api"
+[tool.coverage.report]
+omit = [
+    '*/analysis/*',
+    '*/datasets/raw/*',
+]

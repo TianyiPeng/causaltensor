@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 causaltensor.real
 -----------------
@@ -22,6 +23,6 @@ Available methods
 'DCPR', 'MC_NNM_CV', 'CovPCA', 'OLS_DID', 'SDID', 'SC', 'RSC'
 """
 
-from causaltensor.real.estimate import VALID_METHODS, estimate
+from causaltensor.real.estimate import VALID_METHODS, estimate, fit
 
-__all__ = ["estimate", "VALID_METHODS"]
+__all__ = ["estimate", "fit", "VALID_METHODS"]

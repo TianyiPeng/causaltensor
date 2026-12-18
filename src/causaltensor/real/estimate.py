@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 User-facing estimation interface for real (observed) panel data.
 
@@ -14,6 +15,7 @@ import numpy as np
 from causaltensor.utils.common import (
     CANONICAL_ESTIMATOR_METHODS,
     get_tau_from_method_with_error,
+    fit_panel,
 )
 
 VALID_METHODS: Tuple[str, ...] = CANONICAL_ESTIMATOR_METHODS
@@ -34,6 +36,7 @@ def estimate(
     Z: np.ndarray,
     method: Union[str, Sequence[str]],
     verbose: bool = True,
+    *, X=None,
 ) -> Union[float, Dict[str, float]]:
     """
     Estimate the treatment effect on observed panel data.
@@ -103,7 +106,10 @@ def estimate(
 
     results: Dict[str, float] = {}
     for m in methods:
-        tau_raw, err = get_tau_from_method_with_error(m, O, Z)
+        if X is None:
+            tau_raw, err = get_tau_from_method_with_error(m, O, Z)
+        else:
+            tau_raw, err = get_tau_from_method_with_error(m, O, Z, X=X)
         tau_hat = _scalar(tau_raw) if err is None else float("nan")
         results[m] = tau_hat
         if verbose:
@@ -114,3 +120,8 @@ def estimate(
 
     return results[raw_methods[0]] if single else results
 
+
+
+def fit(O, Z, method_name, *, X=None, **options):
+    """Fit one estimator and return its result, including available inference."""
+    return fit_panel(method_name, O, Z, X=X, **options)

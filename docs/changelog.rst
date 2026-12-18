@@ -3,13 +3,36 @@
 Changelog
 =========
 
-0.1.15 (2026-05-16)
+0.2.0 (unreleased)
 ------------------
+
+Estimator and inference updates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Add covariate support across the seven estimators using the shared
+  ``X`` argument.
+- Add standard errors, confidence intervals, and p-values where supported.
+  Inference availability depends on the estimator and design. Covariate-adjusted
+  DC-PR fits do not report a standard error.
+- Improve formatted result summaries and inference reporting.
+
+Documentation and maintenance
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Refresh the README, API documentation, and tutorials for real, synthetic,
+  and semi-synthetic workflows.
+- Expand tests and add GitHub Actions checks for Windows and Ubuntu, including
+  package builds and wheel installation.
+- Standardize the package license under Apache 2.0 and clarify dataset notices.
+- Remove legacy files and upgrade release tooling.
+
+0.1.15 (2026-05-16)
+-------------------
 
 New features
 ~~~~~~~~~~~~
 
-- **Power analysis** — ``causaltensor.analysis.power_analysis``: CLI and programmatic API for A/A null draws, empirical |τ| critical values, Monte Carlo power over a relative-effect grid; CSV + Matplotlib figures under ``analysis/results/power_analysis/<dataset>/``.
+- **Power analysis** — ``causaltensor.analysis.power_analysis``: CLI and programmatic API for A/A null draws, empirical ``|τ|`` critical values, Monte Carlo power over a relative-effect grid; CSV + Matplotlib figures under ``analysis/results/power_analysis/<dataset>/``.
 - **Empirical power helpers** — ``causaltensor.semi_synthetic.empirical_power`` for thresholds and power grids (used by the power-analysis pipeline).
 - **Real-data report** — ``run_real_data_report`` / ``save_report``: one ``get_fit_result_from_method`` fit per estimator for both the summary table and optional counterfactual PNGs (Plotly static export); writes ``<root>/<dataset>/real_data_report_<dataset>.csv``; CLI ``--plots`` and ``--plot-unit-row``.
 - **Semi-synthetic analysis script** — optional ``--plots`` saves relative-error box plot PNGs alongside the detailed/aggregated CSVs.
@@ -27,7 +50,7 @@ Documentation & packaging
 - Removed ``causaltensor.analysis.aa_tests`` in favor of the semi-synthetic A/A workflow.
 
 0.1.14 (2026-05-15)
-------------------
+-------------------
 
 New features
 ~~~~~~~~~~~~
@@ -53,7 +76,7 @@ New features
   - ``n_units`` (default 2500) — retain only the top-N items by event count.
   - ``time_freq`` (``'W'`` / ``'M'`` / ``'D'``, default weekly) — aggregate raw daily data before pivoting, controlling panel width.
 
-- **Tutorial Guide 04** (``tutorials/guides/04_inspecting_results.ipynb``) — end-to-end walkthrough of the result object API using synthetic data with a known ground-truth ATT.
+- **Tutorial Guide 04** (``tutorials/04_inspecting_results.ipynb``) — end-to-end walkthrough of the result object API using synthetic data with a known ground-truth ATT.
 
 Performance improvements
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -70,7 +93,7 @@ Documentation
 - Cross-reference from Guide 01 to Guide 04 added.
 
 0.1.13 (2026-05-12)
-------------------
+-------------------
 
 Breaking changes
 ~~~~~~~~~~~~~~~~
@@ -107,15 +130,15 @@ New features
 - ``causaltensor.utils.linalg`` — consolidated linear-algebra utilities with seeded ``rng=`` API.
 
 0.1.12 (2025-03-12)
-------------------
+-------------------
 - Added CVXPY package for SDID method
 
 0.1.11 (2025-03-12)
-------------------
+-------------------
 - Fix a bug in the DC method: suggest_r was ignored due to the priority of auto_rank and now it will be prioritized over auto_rank
 
 0.1.10 (2025-02-08)
-------------------
+-------------------
 - Added Covariate support for SDID method
 
 0.1.9 (2025-02-07)

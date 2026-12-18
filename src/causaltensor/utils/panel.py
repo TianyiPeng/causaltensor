@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Shared helpers for loading observed panels as NumPy arrays."""
 
 from __future__ import annotations

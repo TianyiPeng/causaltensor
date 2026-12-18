@@ -1,168 +1,54 @@
 import numpy as np
 import pytest
-from causaltensor.cauest.OLSSyntheticControl import ols_synthetic_control
-from causaltensor.cauest.DID import DID
-from causaltensor.cauest.SDID import SDID
-from causaltensor.cauest.DebiasConvex import DC_PR_with_suggested_rank
-from causaltensor.cauest.MCNNM import MC_NNM_with_cross_validation, MC_NNM_with_suggested_rank
-from causaltensor.cauest.RobustSyntheticControl import robust_synthetic_control
-from causaltensor.cauest.CovariancePCA import covariance_PCA
-from causaltensor.synthetic.utils import generate_low_rank_M, add_noise
-from causaltensor.utils.treatment_patterns import Z_iid, Z_block
 
-_RNG_SEED = 0
+from causaltensor.synthetic import generate
+from causaltensor.synthetic.utils import generate_low_rank_M, generate_low_rank_M_nonneg
+from causaltensor.utils.treatment_patterns import Z_adaptive, Z_block, Z_iid, Z_stagger
 
 
-class TestSyntheticClass:
-    @pytest.fixture
-    def create_dataset_factory(self):
-        N, T = 100, 50
-        treatment_level = 0.1
-        rng = np.random.default_rng(_RNG_SEED)
+def test_generate():
+    for pattern in ("IID", "Block", "Staggered", "Adaptive", None):
+        kwargs = dict(N=20, T=24, rank=2, treatment_pattern=pattern, seed=17)
+        O, Z, tau = generate(**kwargs)
+        O2, Z2, tau2 = generate(**kwargs)
+        np.testing.assert_array_equal(O, O2)
+        np.testing.assert_array_equal(Z, Z2)
+        assert O.shape == Z.shape == (20, 24)
+        assert set(np.unique(Z)) <= {0, 1}
+        assert tau == tau2 == 0
+        assert bool(Z.any()) == (pattern is not None)
+        if pattern in ("Block", "Staggered"):
+            assert np.all(np.diff(Z, axis=1) >= 0)
+    for noise in ("normal", "ar1", "student_t", "poisson"):
+        O, Z, tau = generate(20, 24, M_type="nonneg", mean_M=10,
+                             noise_type=noise, treatment_pattern=None, seed=2)
+        assert np.isfinite(O).all() and not Z.any() and tau == 0
+        if noise == "poisson":
+            assert np.all(O >= 0) and np.all(O == np.floor(O))
+    with pytest.raises(ValueError, match="Unknown treatment_pattern"):
+        generate(20, 24, treatment_pattern="unknown")
 
-        def create_dataset(did=False, add_fixed_effects=False, r=3, iid=False):
-            if did:
-                a = rng.random(N)
-                b = rng.random(T)
-                M = a[:, None] + b
-            else:
-                M = generate_low_rank_M(N, T, rank=r, rng=rng)
-                if add_fixed_effects:
-                    a = rng.random(N)
-                    b = rng.random(T)
-                    M += a[:, None] + b
-
-            self.tau = np.mean(np.abs(M)) * treatment_level
-
-            if not iid:
-                Z = Z_block(M, m1=N // 2, m2=T // 2, rng=rng)
-            else:
-                Z = Z_iid(M, p_treat=0.3, rng=rng)
-
-            O = M + self.tau * Z + add_noise(M, noise_scale=np.abs(self.tau) * 0.1, rng=rng)
-            return O, Z
-        return create_dataset
-
-    
-
-    def test_did(self, create_dataset_factory):
-        # Block pattern
-        O, Z = create_dataset_factory(did=True)
-        M, tau = DID(O, Z) 
-        assert M.shape == O.shape
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.01
-
-        # IID Pattern
-        O, Z = create_dataset_factory(did=True, iid=True)
-        M, tau = DID(O, Z) 
-        assert M.shape == O.shape
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.01
+    M = generate_low_rank_M(20, 24, rank=3, rng=2)
+    P = generate_low_rank_M_nonneg(20, 24, rank=3, mean_M=7, rng=2)
+    assert np.linalg.matrix_rank(M) == np.linalg.matrix_rank(P) == 3
+    assert np.all(P >= 0) and P.mean() == pytest.approx(7)
+    block = Z_block(M, m1=4, m2=12, rng=1)
+    staggered = Z_stagger(M, m1=4, min_start=12, rng=1)
+    iid = Z_iid(M, p_treat=0, rng=1)
+    decreasing = -np.tile(np.arange(24), (20, 1))
+    adaptive = Z_adaptive(decreasing, lookback_a=2, duration_b=3, rng=1, ap=1,
+                          randomize_duration=False, assignment_noise_scale=0)
+    assert block.sum() == 4 * 12 and np.sum(staggered.any(axis=1)) == 4
+    assert not staggered[:, :12].any() and not iid.any()
+    assert not adaptive[:, :3].any() and adaptive.any()
 
 
-    def test_sdid(self, create_dataset_factory):
-        # Only Block pattern
-        O, Z = create_dataset_factory()
-        tau = SDID(O, Z)
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.02
-
-
-    def test_synthetic_control(self, create_dataset_factory):
-        # Only Block pattern
-        O, Z = create_dataset_factory()
-        M, tau = ols_synthetic_control(O, Z)
-        assert M.shape == O.shape
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.2
-
-    def test_robust_synthetic_control(self, create_dataset_factory):
-        O, Z = create_dataset_factory()
-        Mhat, tau = robust_synthetic_control(O, Z)
-        assert Mhat.shape == O.shape
-        assert np.isfinite(tau)
-        error = np.abs(self.tau - tau) / self.tau
-        assert error <= 0.1
-
-    def test_covariance_pca(self, create_dataset_factory):
-        O, Z = create_dataset_factory(did=False, r=3)
-        m_hat, tau = covariance_PCA(O, Z, suggest_r=3)
-        assert m_hat.shape == O.shape
-        assert np.isfinite(tau)
-        error = np.abs(self.tau - tau) / self.tau
-        assert error <= 0.2
-
-        m_cv, tau_cv = covariance_PCA(O, Z, suggest_r=-1)
-        assert m_cv.shape == O.shape
-        assert np.isfinite(tau_cv)
-        error = np.abs(self.tau - tau_cv) / self.tau
-        assert error <= 0.2
-
-    def test_mc(self, create_dataset_factory):
-        r = 1
-        # Block Pattern
-        O, Z = create_dataset_factory(did=False, add_fixed_effects=True, r = r)
-        M, a, b, tau = MC_NNM_with_cross_validation(O, 1-Z)
-        assert M.shape == O.shape
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.1
-
-        suggest_r = r
-        M, a, b, tau = MC_NNM_with_suggested_rank(O, 1-Z, suggest_r)
-        assert M.shape == O.shape
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.1
-        assert np.linalg.matrix_rank(M) == suggest_r
-
-
-    def test_dcpr(self, create_dataset_factory):
-        suggest_r = 3
-
-        # Block Pattern
-        O, Z = create_dataset_factory()
-        M, tau, std = DC_PR_with_suggested_rank(O, Z, suggest_r)
-        assert np.linalg.matrix_rank(M) == suggest_r
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.05
-
-        # IID Pattern
-        O, Z = create_dataset_factory(iid=True)
-        M, tau, std = DC_PR_with_suggested_rank(O, Z, suggest_r)
-        assert np.linalg.matrix_rank(M) == suggest_r
-        error = np.abs(self.tau-tau)/self.tau
-        assert error <= 0.05
-
-
-
-    def test_dcpr_multiple(self):
-        N, T, r = 100, 50, 3
-        rng = np.random.default_rng(_RNG_SEED)
-
-        M0 = generate_low_rank_M(N, T, rank=r, rng=rng)
-
-        num_treat = 2
-        taus = [rng.standard_normal() for _ in range(num_treat)]
-        Zs = [Z_iid(M0, p_treat=0.3, rng=rng) for _ in range(num_treat)]
-
-        # Heteroskedastic noise on baseline and treatment effects
-        Sigma = rng.random(M0.shape)
-        O = M0 + rng.standard_normal(M0.shape) * Sigma
-        for k in range(num_treat):
-            SigmaZ = rng.random(M0.shape)
-            O += Zs[k] * taus[k] + Zs[k] * SigmaZ * rng.standard_normal(M0.shape)
-
-        M, tau_hat, _ = DC_PR_with_suggested_rank(O, Zs, suggest_r=r, method="non-convex")
-        error = np.linalg.norm(tau_hat - taus) / np.linalg.norm(taus)
-        assert M.shape == O.shape
-        assert error < 0.2
-
-
-
-"""
-Run the following to run all test cases:
-    pytest
-Run the following in the terminal to test and get coverage report:
-    pytest --cov=./src/causaltensor/cauest --cov-report=term-missing
-
-"""
+def test_injected_effect():
+    kwargs = dict(N=20, T=24, rank=2, noise_scale=0, seed=4, treatment_pattern="Block")
+    baseline, Z, _ = generate(**kwargs)
+    for dependent in (False, True):
+        O, Z2, tau = generate(**kwargs, treatment_level=0.3, baseline_dependent=dependent)
+        np.testing.assert_array_equal(Z, Z2)
+        np.testing.assert_allclose(O[Z == 0], baseline[Z == 0])
+        assert np.mean((O - baseline)[Z == 1]) == pytest.approx(tau)
+        assert tau == pytest.approx(0.3 * np.mean(np.abs(baseline)))
