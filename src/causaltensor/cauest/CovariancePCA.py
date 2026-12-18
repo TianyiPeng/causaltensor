@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Covariance-based matrix completion with a PCA-style factor structure
 (Xiong & Pelger, 2019).

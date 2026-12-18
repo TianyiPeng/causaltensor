@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 r"""
 Empirical rejection thresholds and Monte Carlo power (fixed baseline :math:`M`, random :math:`Z_{\mathrm{syn}}`).
 

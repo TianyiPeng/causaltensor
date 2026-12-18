@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import numpy as np
 from causaltensor.cauest.result import Result, _fmt_coefs, _fmt_fe
 from causaltensor.cauest.panel_solver import PanelSolver

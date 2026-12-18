@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Prop99 vs synthdid, MCPanel, pysyncon. python -m causaltensor.analysis.validate_prop99"""
 
 import os

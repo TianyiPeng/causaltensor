@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Real-dataset treatment-effect reports using the same estimators as
 ``utils.common.get_fit_result_from_method`` (DCPR, MC-NNM CV, CovPCA,

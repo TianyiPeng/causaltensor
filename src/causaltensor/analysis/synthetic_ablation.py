@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Synthetic DGP ablation: rank, unit heterogeneity, time heterogeneity, and noise.
 

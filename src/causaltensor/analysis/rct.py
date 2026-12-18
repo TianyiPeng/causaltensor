@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Randomized earnings trials. The design-based estimate is the difference in
 mean post-period earnings, with a 95% interval. ANCOVA with HC3 standard

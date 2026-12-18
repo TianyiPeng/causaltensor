@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Robust synthetic control (Abadie et al.–style): low-rank denoising on donor units
 followed by linear extrapolation for treated trajectories.

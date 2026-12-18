@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """
 Power analysis pipeline on a built-in dataset: A/A null simulations, empirical
 thresholds, Monte Carlo power, and CSVs. Figures are drawn by
