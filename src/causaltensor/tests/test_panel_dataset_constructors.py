@@ -154,7 +154,7 @@ def test_panel_operations():
 
 def test_builtin_datasets():
     from causaltensor.datasets import available_datasets
-    for name in available_datasets():
+    for name in (n for n in available_datasets() if n.startswith("pwt") or n in ("smoking", "basque")):
         panel = PanelDataset.from_builtin(name)
         assert panel.O.ndim == 2 and min(panel.O.shape) > 0, name
         if panel.Z is not None:
@@ -212,3 +212,14 @@ def test_panel_input_errors_and_labels():
         PanelDataset.from_dataframes(frame.set_axis([1, 1, 2], axis=1))
     panel = PanelDataset.from_arrays(O, X=np.ones((2, 2)))
     assert list(panel.to_dataframes()[2].columns) == ["x0", "x1"]
+
+
+def test_external_dataset_path(tmp_path):
+    import pytest
+    from causaltensor.datasets import load_dataset
+    with pytest.raises(FileNotFoundError, match="datasets_path"):
+        load_dataset("movielens", datasets_path=tmp_path)
+    (tmp_path / "movielens.data").write_text("1\t10\t4\t1000\n2\t10\t3\t90000\n")
+    outcomes, treatment, covariates = load_dataset("movielens", datasets_path=tmp_path, time_freq="D")
+    assert outcomes.shape[0] == 1 and outcomes.to_numpy().sum() == 2
+    assert treatment is covariates is None

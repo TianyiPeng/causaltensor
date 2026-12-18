@@ -161,3 +161,13 @@ src/causaltensor/analysis/results/
 
 # OS files
 .DS_Store
+
+# External datasets are supplied by users.
+/src/causaltensor/datasets/raw/*
+!/src/causaltensor/datasets/raw/PWT.csv
+!/src/causaltensor/datasets/raw/PWT-NOTICE.txt
+!/src/causaltensor/datasets/raw/smoking.rda
+!/src/causaltensor/datasets/raw/basque.rda
+!/src/causaltensor/datasets/raw/SMOKING-NOTICE.txt
+!/src/causaltensor/datasets/raw/BASQUE-NOTICE.txt
+!/src/causaltensor/datasets/raw/GPL-3.0.txt

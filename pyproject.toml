@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "causaltensor"
-version = "0.1.12"
+version = "0.2.0"
 description = "Package for causal inference in panels"
 authors = ["Tianyi Peng <tianyipeng95@gmail.com>",
            "Arushi Jain <arushijain1154@gmail.com>"]
@@ -42,6 +42,7 @@ static-plots = ["kaleido"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.1.1"
+pytest-cov = "^7.0.0"
 ipython = "^8.23.0"
 build = "^1.0.3"
 twine = "^5.0.0"
