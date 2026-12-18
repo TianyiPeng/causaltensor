@@ -317,6 +317,10 @@ class Result:
         lines.append(f"  {'ATT (tau)':<26s}: {_fmt(self.tau)}")
         if self.std_tau is not None:
             lines.append(f"  {'Std dev (tau)':<26s}: {_fmt(self.std_tau)}")
+            ci = self.normal_ci()
+            if ci is not None:
+                lines.append(f"  {'95% normal CI':<26s}: [{_fmt(ci[0])}, {_fmt(ci[1])}]")
+                lines.append(f"  {'Normal p-value (tau=0)':<26s}: {_fmt(self.normal_pvalue())}")
         if self.inference_method is not None:
             lines.append(f"  {'Inference method':<26s}: {self.inference_method}")
 

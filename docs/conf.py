@@ -3,11 +3,11 @@
 # -- Project information
 
 project = 'CausalTensor'
-copyright = '2022, Tianyi Peng'
-author = 'Tianyi Peng'
+copyright = 'Tianyi Peng and Arushi Jain'
+author = 'Tianyi Peng and Arushi Jain'
 
-release = '0.1'
-version = '0.1.4'
+release = '0.2.0'
+version = '0.2'
 
 # -- General configuration
 

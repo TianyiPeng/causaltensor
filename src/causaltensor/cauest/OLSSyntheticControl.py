@@ -270,23 +270,15 @@ class OLSSCPanelSolver(PanelSolver):
         return M, tau, W, V
 
     def fit(self):
-        """
-        Estimate counterfactuals and (optional) unit-level placebo p-values.
+        """Estimate counterfactuals and optional unit-level placebo p-values.
 
         Returns
         -------
         OLSSCResult
-            ``.tau``             — average ATT across treated units (float).
-            ``.baseline`` / ``.M`` — counterfactual panel (N × T).
-            ``.beta``            — list of simplex donor-weight vectors, one per
-              treated unit (each of length ``n_control``).
-              Access: ``result.beta[i]`` for the i-th treated unit.
-            ``.individual_te``   — list of ``[unit_idx, tau_hat]`` (extended to
-              ``[unit_idx, tau_hat, p_value]`` when ``pval=True``).
-            ``.control_units``   — row indices of donor units (list[int]).
-            ``.treatment_units`` — row indices of treated units (list[int]).
-            ``.V``               — predictor importance weights (list) when
-              covariates are passed; empty list otherwise.
+            The ATT in ``tau``, counterfactual panel in ``baseline``, donor
+            weights in ``beta``, and unit effects in ``individual_te``.
+            ``control_units`` and ``treatment_units`` contain row indices.
+            ``V`` contains predictor weights when covariates are supplied.
         """
         T = len(self.Y1)
         V = []

@@ -6,7 +6,7 @@ Usage
 Installation
 ------------
 
-CausalTensor is compatible with Python 3.8 or later and depends on NumPy,
+CausalTensor is compatible with Python 3.10 or later and depends on NumPy,
 SciPy, and CVXPY. Install from PyPI with:
 
 .. code-block:: console
@@ -44,12 +44,12 @@ Tutorial Notebooks
 ------------------
 
 Four Jupyter notebooks walk through the main use cases in depth.  They are
-available in the ``tutorials/guides/`` folder of the repository.
+available in the ``tutorials/`` folder of the repository.
 
 Track 1 -- Real Observed Panels
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Notebook:** ``tutorials/guides/01_real_observed_panels.ipynb``
+**Notebook:** ``tutorials/01_real_observed_panels.ipynb``
 
 Applies all seven estimators to built-in real-world datasets (California
 tobacco, Basque terrorism, German reunification).  Covers:
@@ -61,7 +61,7 @@ tobacco, Basque terrorism, German reunification).  Covers:
 Track 2 -- Synthetic DGP
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Notebook:** ``tutorials/guides/02_synthetic_dgp.ipynb``
+**Notebook:** ``tutorials/02_synthetic_dgp.ipynb``
 
 Explores estimation accuracy under full experimental control using
 ``causaltensor.synthetic.generate``.  Covers:
@@ -73,7 +73,7 @@ Explores estimation accuracy under full experimental control using
 Track 3 -- Semi-Synthetic Benchmarks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Notebook:** ``tutorials/guides/03_semi_synthetic_benchmarks.ipynb``
+**Notebook:** ``tutorials/03_semi_synthetic_benchmarks.ipynb``
 
 Uses the real Basque dataset as a baseline and injects synthetic treatment
 effects to benchmark all seven methods across four treatment patterns (IID,
@@ -86,7 +86,7 @@ Block, Staggered, Adaptive).  Covers:
 Track 4 -- Inspecting Result Objects
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Notebook:** ``tutorials/guides/04_inspecting_results.ipynb``
+**Notebook:** ``tutorials/04_inspecting_results.ipynb``
 
 A complete tour of everything the ``fit()`` return value exposes, using a
 synthetic panel with a known ground-truth ATT throughout.  Covers:

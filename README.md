@@ -14,29 +14,17 @@ CausalTensor is a Python package for causal inference and policy evaluation on p
 pip install causaltensor
 ```
 
-Optional dependencies: `cvxpy` (required for SDID), `pyreadr` (required for some built-in datasets)
-
----
-
-## Three ways to use CausalTensor
-
-
-| Track                           | When to use                                      | Key API                                      |
-| ------------------------------- | ------------------------------------------------ | -------------------------------------------- |
-| **Real panels**                 | You have observed O and Z; want ATT estimates    | `PanelDataset`, `*PanelSolver.fit()`         |
-| **Synthetic DGP**               | You want full ground-truth control over the data | `causaltensor.synthetic.generate`            |
-| **Semi-synthetic benchmarking** | You want to evaluate estimators on your own data | `causaltensor.semi_synthetic.run_experiment` |
-
+The package installs its solver and dataset dependencies automatically.
 
 ---
 
 ## Quick start
 
 ```python
-from causaltensor.datasets import load_dataset
+from causaltensor.datasets import PanelDataset
 from causaltensor.cauest import DIDPanelSolver
 
-ds = load_dataset("smoking")          # California Prop 99 panel
+ds = PanelDataset.from_builtin("smoking")  # California Prop 99 panel
 O, Z = ds.O, ds.Z
 
 result = DIDPanelSolver(O, Z).fit()
@@ -46,9 +34,19 @@ print(f"Counterfactual shape: {result.baseline.shape}")
 
 ---
 
+## Workflows
+
+| Workflow | Purpose | Key API |
+| --- | --- | --- |
+| Real panel estimation | Estimate treatment effects from observed panel data. | `PanelDataset`, `*PanelSolver.fit()` |
+| Synthetic data generation | Generate panels with known treatment effects for simulations. | `causaltensor.synthetic.generate` |
+| Semi-synthetic benchmarking | Evaluate estimators by injecting treatment effects into real data. | `causaltensor.semi_synthetic.run_experiment` |
+
+---
+
 ## Seven estimators
 
-All seven estimators share the same two-step API: construct with `(O, Z)`, call `.fit()`.
+All seven estimators share the same two-step API. Construct with `(O, Z)` and call `.fit()`. Covariates can be supplied through `X`. Available inference depends on the estimator and design, with standard errors, confidence intervals or p-values where supported.
 
 
 | Estimator                 | Class                      | `estimate()` key         | Treatment patterns | Reference                                                                |
@@ -66,51 +64,66 @@ All seven estimators share the same two-step API: construct with `(O, Z)`, call 
 
 ## Tutorials
 
-Three self-contained notebooks cover each workflow end-to-end.
+Four notebooks cover the main workflows and result inspection.
 
-### Track 1 -- Real observed panels
+### Real panel estimation
 
-Apply all seven estimators to built-in datasets (California Prop 99, Basque terrorism, German reunification). Covers data loading, fitting, and interactive counterfactual plots.
+Apply estimators to observed panels, starting with the bundled California Prop 99 dataset. Covers data loading, fitting, and interactive counterfactual plots.
 
-[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/guides/01_real_observed_panels.ipynb)
-[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/guides/01_real_observed_panels.ipynb)
+[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/01_real_observed_panels.ipynb)
+[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/01_real_observed_panels.ipynb)
 
-### Track 2 -- Synthetic DGP
+### Synthetic data generation
 
 Explore estimation accuracy under full experimental control: convergence as N/T grow, sensitivity to rank misspecification, and noise sensitivity.
 
-[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/guides/02_synthetic_dgp.ipynb)
-[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/guides/02_synthetic_dgp.ipynb)
+[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/02_synthetic_dgp.ipynb)
+[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/02_synthetic_dgp.ipynb)
 
-### Track 3 -- Semi-synthetic benchmarks
+### Semi-synthetic benchmarking
 
 Inject synthetic treatment effects into the Basque dataset and benchmark all seven methods across four treatment patterns (IID, Block, Staggered, Adaptive).
 
-[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/guides/03_semi_synthetic_benchmarks.ipynb)
-[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/guides/03_semi_synthetic_benchmarks.ipynb)
+[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/03_semi_synthetic_benchmarks.ipynb)
+[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/03_semi_synthetic_benchmarks.ipynb)
 
 ### Interpreting results
 
 Understand what `solver.fit()` returns: how to read the ATT estimate, fitted counterfactual (`baseline`), fit diagnostics (`untreated_r2`, `control_rmse`, `pre_exposure_rmse`, `rmspe_ratio`), the `summary()` table, and `plot_actual_vs_counterfactual()`. Also covers estimator-specific internals (SDID donor/time weights, MC-NNM low-rank component, SC donor weights, DC-PR sandwich SE, CovPCA factor matrix).
 
-[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/guides/04_inspecting_results.ipynb)
-[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/guides/04_inspecting_results.ipynb)
+[Open in GitHub](https://github.com/TianyiPeng/causaltensor/blob/main/tutorials/04_inspecting_results.ipynb)
+[Open In Colab](https://colab.research.google.com/github/TianyiPeng/causaltensor/blob/main/tutorials/04_inspecting_results.ipynb)
 
 ---
 
-## Built-in datasets
+## Datasets
 
 ```python
-from causaltensor.datasets import load_dataset, available_datasets
+from causaltensor.datasets import PanelDataset, available_datasets
 
 print(available_datasets())
-ds = load_dataset("basque")   # returns a PanelDataset with .O, .Z, .unit_names, .time_names
+ds = PanelDataset.from_builtin("basque")  # .O, .Z, .unit_index, .time_index
 ```
 
-Included panels: `smoking`, `basque`, `germany`, and others. See `PanelDataset` in the [API docs](https://causaltensor.readthedocs.io/).
+### Bundled datasets
+
+Bundled data include `smoking`, `basque`, and the PWT panels. Other registered datasets require local files supplied through `datasets_path`. See `PanelDataset` in the [API docs](https://causaltensor.readthedocs.io/).
+
+### External datasets
+
+External datasets used in the TMLR study include
+
+- `dunnhumby` — [dunnhumby Source Files](https://www.dunnhumby.com/source-files/)
+- `movielens` — [MovieLens 100K](https://grouplens.org/datasets/movielens/100k/)
+- `jsa_dc` — [Job Search Assistance demonstration, Upjohn Institute](https://www.upjohn.org/data-tools/employment-research-data-center/assisting-unemployment-insurance-claimants-long-term-impact-job-search-assistance-demonstration)
 
 ---
 
 ## Documentation
 
 Full API reference, tutorial overviews, and installation notes at **[causaltensor.readthedocs.io](https://causaltensor.readthedocs.io/)**.
+---
+
+## Related empirical study
+
+CausalTensor was used to compare causal effect estimators in [CausalTensor: A Reproducible Empirical Benchmark for Causal Effect Estimation with Panel Data](https://openreview.net/forum?id=L3Ujg4tzu4) (Jain and Peng, TMLR, 2026).

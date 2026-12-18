@@ -175,6 +175,10 @@ class RSCResult(Result):
         lines = []
         if self.M is not None:
             lines.append(f"{'rank(M)':<24s}: {int(_np.linalg.matrix_rank(self.M))}")
+        if self.individual_te and len(self.individual_te[0]) >= 3:
+            lines.append("per-unit placebo p-values:")
+            for unit, tau, pval in self.individual_te:
+                lines.append(f"  unit {unit}: tau={tau:.4g}  p={pval:.4g}")
         return lines
 
 

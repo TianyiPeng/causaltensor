@@ -83,3 +83,14 @@ def test_fit_routes_covariates_and_options():
             assert result.normal_pvalue() is None
         if method == "MC_NNM_CV":
             assert np.isfinite(result.std_tau)
+
+
+def test_summary_normal_inference(capsys):
+    from causaltensor.cauest.result import Result
+
+    Result(tau=2., std_tau=0.5).summary()
+    output = capsys.readouterr().out
+    assert "95% normal CI" in output
+    assert "Normal p-value (tau=0)" in output
+    Result(tau=2.).summary()
+    assert "95% normal CI" not in capsys.readouterr().out
