@@ -3,8 +3,8 @@
 CausalTensor is a Python package for causal inference and policy evaluation on panel data. Given an outcome matrix **O** (N units x T time periods) and a treatment mask **Z**, it estimates the average treatment effect on the treated (ATT) using seven modern estimators.
 
 [![Tests](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml)
-[PyPI Version](https://pypi.org/project/causaltensor/)
-[Documentation Status](https://causaltensor.readthedocs.io/en/latest/?badge=latest)
+[![PyPI Version](https://img.shields.io/pypi/v/causaltensor)](https://pypi.org/project/causaltensor/)
+[![Documentation Status](https://readthedocs.org/projects/causaltensor/badge/?version=latest)](https://causaltensor.readthedocs.io/en/latest/)
 [![PyPI Downloads](https://static.pepy.tech/badge/causaltensor)](https://pepy.tech/projects/causaltensor)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/TianyiPeng/causaltensor/coverage-badge/coverage.json)](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml)
 
@@ -124,6 +124,7 @@ External datasets used in the TMLR study include
 ## Documentation
 
 Full API reference, tutorial overviews, and installation notes at **[causaltensor.readthedocs.io](https://causaltensor.readthedocs.io/)**.
+
 ---
 
 ## Related empirical study
