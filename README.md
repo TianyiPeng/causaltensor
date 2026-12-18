@@ -5,6 +5,7 @@ CausalTensor is a Python package for causal inference and policy evaluation on p
 [PyPI Version](https://pypi.org/project/causaltensor/)
 [Documentation Status](https://causaltensor.readthedocs.io/en/latest/?badge=latest)
 [Downloads](https://pepy.tech/project/causaltensor)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/TianyiPeng/causaltensor/coverage-badge/coverage.json)](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml)
 
 ---
 
