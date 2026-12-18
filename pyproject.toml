@@ -56,5 +56,4 @@ build-backend = "poetry.core.masonry.api"
 omit = [
     '*/analysis/*',
     '*/datasets/raw/*',
-    '*/legacy/*',
 ]
