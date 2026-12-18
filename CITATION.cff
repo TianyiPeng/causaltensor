@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use CausalTensor, please cite the software."
+title: CausalTensor
+type: software
+authors:
+  - family-names: Peng
+    given-names: Tianyi
+  - family-names: Jain
+    given-names: Arushi
+version: 0.2.0
+license: Apache-2.0
+repository-code: https://github.com/TianyiPeng/causaltensor
+url: https://causaltensor.readthedocs.io/

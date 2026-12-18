@@ -2,6 +2,7 @@
 
 CausalTensor is a Python package for causal inference and policy evaluation on panel data. Given an outcome matrix **O** (N units x T time periods) and a treatment mask **Z**, it estimates the average treatment effect on the treated (ATT) using seven modern estimators.
 
+[![Tests](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TianyiPeng/causaltensor/actions/workflows/tests.yml)
 [PyPI Version](https://pypi.org/project/causaltensor/)
 [Documentation Status](https://causaltensor.readthedocs.io/en/latest/?badge=latest)
 [Downloads](https://pepy.tech/project/causaltensor)
