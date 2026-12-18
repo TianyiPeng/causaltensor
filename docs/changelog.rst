@@ -3,6 +3,29 @@
 Changelog
 =========
 
+0.2.0 (unreleased)
+------------------
+
+Estimator and inference updates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Add covariate support across the seven estimators using the shared
+  ``X`` argument.
+- Add standard errors, confidence intervals, and p-values where supported.
+  Inference availability depends on the estimator and design. Covariate-adjusted
+  DC-PR fits do not report a standard error.
+- Improve formatted result summaries and inference reporting.
+
+Documentation and maintenance
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Refresh the README, API documentation, and tutorials for real, synthetic,
+  and semi-synthetic workflows.
+- Expand tests and add GitHub Actions checks for Windows and Ubuntu, including
+  package builds and wheel installation.
+- Standardize the package license under Apache 2.0 and clarify dataset notices.
+- Remove legacy files and upgrade release tooling.
+
 0.1.15 (2026-05-16)
 -------------------
 
