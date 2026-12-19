@@ -49,6 +49,12 @@ def test_public_fit_and_inference():
     adjusted = fit(O, Z, "DCPR", X=X, suggest_r=1, method="non-convex")
     assert adjusted.std_tau is None
     assert adjusted.normal_ci() is adjusted.normal_pvalue() is None
+    from causaltensor.cauest import CovariancePCAPanelSolver
+    omega = np.ones_like(Z)
+    omega[0, 1] = 0
+    pca = CovariancePCAPanelSolver(O, Z, X=X, Omega=omega, suggest_r=1)
+    boot = pca.fit(bootstrap=2, random_state=4)
+    assert np.isfinite(boot.std_tau) and boot.inference_method == "unit bootstrap"
     with pytest.raises(ValueError, match="covariates"):
         fit(O, Z, "TC_BASELINE", X=X)
 
@@ -71,7 +77,7 @@ def test_fit_routes_covariates_and_options():
     for method, covariates, options in (
         ("DCPR", X, dict(suggest_r=1, method="non-convex")),
         ("MC_NNM_CV", X, dict(cross_validation=False, list_l=[1.], bootstrap=2, random_state=4)),
-        ("CovPCA", X, dict(suggest_r=1)),
+        ("CovPCA", X, dict(suggest_r=1, bootstrap=2, random_state=4)),
         ("SDID", X, {}),
         ("SC", X[:, 0, :], dict(pval=True)),
         ("RSC", X, dict(suggest_r=1, pval=True)),

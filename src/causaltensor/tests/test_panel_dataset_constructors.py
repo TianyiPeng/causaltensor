@@ -201,6 +201,12 @@ def test_panel_alignment_and_optional_fields():
 def test_panel_input_errors_and_labels():
     import pytest
     O = np.arange(6.).reshape(2, 3)
+    with np.testing.assert_raises(ValueError):
+        PanelDataset.from_arrays(np.ones((2, 3, 1)))
+    with np.testing.assert_raises(ValueError):
+        PanelDataset.from_arrays(O, Z=np.ones((2, 3, 1)))
+    with np.testing.assert_raises(ValueError):
+        PanelDataset.from_arrays(O, unit_index=["a"])
     with pytest.raises(ValueError, match="X must be 2D"):
         PanelDataset.from_arrays(O, X=np.ones(2))
     frame = pd.DataFrame(O, index=["a", "b"], columns=[1, 2, 3])
@@ -210,6 +216,12 @@ def test_panel_input_errors_and_labels():
         PanelDataset.from_dataframes(frame.set_axis(["a", "a"], axis=0))
     with pytest.raises(ValueError, match="duplicated time"):
         PanelDataset.from_dataframes(frame.set_axis([1, 1, 2], axis=1))
+    dates = frame.set_axis(pd.to_datetime(["2020-01-01", "2020-02-01", "2020-03-01"]), axis=1)
+    dated = PanelDataset.from_dataframes(dates)
+    npt.assert_array_equal(dated.time_index, dates.columns.to_numpy())
+    labels = pd.DataFrame({"unit": ["a", "a", "b", "b"], "time": ["post", "pre", "post", "pre"], "outcome": [1., 2., 3., 4.]})
+    categorical = PanelDataset.from_long(labels, unit_col="unit", time_col="time", outcome_col="outcome")
+    assert categorical.O.shape == (2, 2)
     panel = PanelDataset.from_arrays(O, X=np.ones((2, 2)))
     assert list(panel.to_dataframes()[2].columns) == ["x0", "x1"]
 
@@ -223,3 +235,70 @@ def test_external_dataset_path(tmp_path):
     outcomes, treatment, covariates = load_dataset("movielens", datasets_path=tmp_path, time_freq="D")
     assert outcomes.shape[0] == 1 and outcomes.to_numpy().sum() == 2
     assert treatment is covariates is None
+
+    from causaltensor.datasets.dataset_loader import create_y_dataframe
+    long = pd.DataFrame({"unit": ["a", "a", "a", "b", "b", "b", "c", "c", "c"],
+                         "time": [1, 2, 3] * 3, "y": [1., np.nan, 3., 4., 5., 6., 7., 8., 9.]})
+    by_unit = create_y_dataframe(long, "unit", "time", "y")
+    assert list(by_unit.index) == ["b", "c"]
+    long.loc[4, "y"] = np.nan
+    by_time = create_y_dataframe(long, "unit", "time", "y")
+    assert list(by_time.columns) == [1, 3]
+    (tmp_path / "retailrocket_filtered.csv").write_text(
+        "itemid,day\n10,0\n10,8\n20,1\n"
+    )
+    (tmp_path / "truus.csv").write_text("sku_id,day\n10,0\n10,8\n20,1\n")
+    (tmp_path / "dunnhumby_filtered.csv").write_text(
+        "PRODUCT_ID,DAY,SALES_VALUE,PROMO\n10,0,2,0\n10,8,5,1\n20,1,3,0\n"
+    )
+    for name in ("retailrocket", "truus", "dunnhumby"):
+        y, z, x = load_dataset(name, datasets_path=tmp_path, n_units=1, time_freq="W")
+        assert list(y.index) == [10] and list(y.columns) == [0, 1]
+        np.testing.assert_allclose(y.iloc[0], [2, 5] if name == "dunnhumby" else [1, 1])
+        if name == "dunnhumby":
+            np.testing.assert_allclose(z.iloc[0], [0, 1])
+        else:
+            assert z is None
+        assert x is None
+    with pytest.raises(ValueError, match="time_freq"):
+        load_dataset("truus", datasets_path=tmp_path, time_freq="invalid")
+    with pytest.raises(ValueError, match="Unknown dataset"):
+        load_dataset("unknown", datasets_path=tmp_path)
+
+    pre = ["earn94q4", "earn95q1", "earn95q2", "earn95q3", "earn95q4"]
+    post = ["earn96q2", "earn96q3", "earn96q4", "earn97q1", "earn97q2",
+            "earn97q3", "earn97q4", "earn98q1", "earn98q2", "earn98q3"]
+    cohort = pd.DataFrame({
+        "mprid": [2, 1, 3], "sample": ["SJSA", "CONTROL", "SJSA"],
+        "load_dt": pd.to_datetime(["1996-02-01", "1996-01-01", "1995-12-01"]),
+        **{col: [20., 10., 30.] for col in pre + post},
+    })
+    cohort.to_stata(tmp_path / "jsapubdc.dta", write_index=False)
+    y, z, x = load_dataset("jsa_dc", datasets_path=tmp_path)
+    assert list(y.index) == ["1", "2"] and y.shape == (2, 15) and x is None
+    assert not z.iloc[0].any() and not z.iloc[1, :5].any() and z.iloc[1, 5:].all()
+
+    years = [1960, 1970, 1980, 1985, 1990]
+    germany = pd.DataFrame([
+        {"country": country, "year": year, "gdp": float(year),
+         **dict.fromkeys(("infrate", "trade", "schooling", "industry",
+                          "invest60", "invest70", "invest80"), 1.)}
+        for country in ("West Germany", "France") for year in years
+    ])
+    germany.to_csv(tmp_path / "german_reunification.csv", index=False)
+    y, z, x = load_dataset("german_reunification", datasets_path=tmp_path)
+    assert z.loc["West Germany", 1990] == 1 and not z.loc["France"].any()
+    assert x.loc["France", "gdp1985"] == 1985 and x.loc["West Germany", "invest80"] == 1
+
+
+    import pyreadr
+    states = pd.DataFrame([
+        {"statefip": state, "year": year, "bmprate": float(state + year - 1980),
+         **dict.fromkeys(("income", "ur", "poverty", "black", "perc1519", "aidscapita",
+                          "crack", "alcohol", "parole", "probation", "capacity_operational"), 1.)}
+        for state in (6, 48) for year in (1985, 1990, 1993, 1994)
+    ])
+    pyreadr.write_rdata(str(tmp_path / "texas.rda"), states)
+    y, z, x = load_dataset("texas", datasets_path=tmp_path)
+    assert z.loc["Texas", 1993] == 1 and not z.loc["California"].any()
+    assert x.loc["Texas", "bmprate1990"] == y.loc["Texas", 1990]
