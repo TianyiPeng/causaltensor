@@ -235,7 +235,7 @@ class Result:
 
     @property
     def rmspe_ratio(self):
-        """Signal-to-noise ratio: |ATT| / :attr:`treated_pre_exposure_rmse`.
+        """Signal-to-noise ratio: ``abs(ATT)`` / :attr:`treated_pre_exposure_rmse`.
 
         Uses pre-period fit error on **ever-treated units only** (donor rows
         excluded).  ``None`` when :attr:`treated_pre_exposure_rmse` is missing

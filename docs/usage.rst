@@ -1,121 +1,54 @@
 Usage
 =====
 
-.. _installation:
-
 Installation
 ------------
 
-CausalTensor is compatible with Python 3.10 or later and depends on NumPy,
-SciPy, and CVXPY. Install from PyPI with:
+Install CausalTensor with Python 3.10 or later:
 
 .. code-block:: console
 
-   $ pip install causaltensor
+   python -m pip install causaltensor
 
-To upgrade to the latest release:
-
-.. code-block:: console
-
-   $ pip install -U causaltensor
-
-Quick-Start
+Quick start
 -----------
 
-Every estimator accepts an outcome matrix ``O`` (N x T) and a binary treatment
-mask ``Z`` (N x T), constructs a solver, and calls ``fit()``:
+Here a block of units receives treatment from column index 15. Rows represent units
+and columns represent periods. The treatment mask is 1 for treated cells.
 
 .. code-block:: python
 
    import numpy as np
-   from causaltensor.cauest.DID import DIDPanelSolver
+   from causaltensor.real import fit
 
-   O = np.random.randn(20, 30)          # 20 units, 30 time periods
-   Z = np.zeros((20, 30))
-   Z[0, 15:] = 1                        # unit 0 treated from period 15 onward
+   rng = np.random.default_rng(0)
+   O = rng.normal(size=(20, 30))
+   Z = np.zeros_like(O)
+   Z[:4, 15:] = 1
+   O = O + 0.5 * Z
 
-   result = DIDPanelSolver(O, Z).fit()
-   print(result.tau)                    # ATT estimate
-   print(result.baseline.shape)         # (20, 30) counterfactual panel
+   result = fit(O, Z, "OLS_DID")
+   result.summary()
+   print(result.tau, result.baseline.shape)
 
-See :doc:`api` for the full list of estimators and their parameters.
+The result contains the estimated ATT and fitted counterfactual panel.
+Inference outputs depend on the estimator and options; see :doc:`estimators`.
+For scalar estimates from several methods, use
 
-Tutorial Notebooks
-------------------
+.. code-block:: python
 
-Four Jupyter notebooks walk through the main use cases in depth.  They are
-available in the ``tutorials/`` folder of the repository.
+   from causaltensor.real import estimate
 
-Track 1 -- Real Observed Panels
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   print(estimate(O, Z, ["OLS_DID", "SDID"]))
 
-**Notebook:** ``tutorials/01_real_observed_panels.ipynb``
+Next steps
+----------
 
-Applies all seven estimators to built-in real-world datasets (California
-tobacco, Basque terrorism, German reunification).  Covers:
-
-* Loading data with ``PanelDataset``.
-* Instantiating and fitting each ``*PanelSolver`` class.
-* Plotting actual vs. counterfactual outcome trajectories with Plotly.
-
-Track 2 -- Synthetic DGP
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Notebook:** ``tutorials/02_synthetic_dgp.ipynb``
-
-Explores estimation accuracy under full experimental control using
-``causaltensor.synthetic.generate``.  Covers:
-
-* Convergence as N and T grow.
-* Sensitivity to rank misspecification.
-* Sensitivity to noise (signal-to-noise ratio).
-
-Track 3 -- Semi-Synthetic Benchmarks
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Notebook:** ``tutorials/03_semi_synthetic_benchmarks.ipynb``
-
-Uses the real Basque dataset as a baseline and injects synthetic treatment
-effects to benchmark all seven methods across four treatment patterns (IID,
-Block, Staggered, Adaptive).  Covers:
-
-* Running ``run_experiment`` for each method x pattern combination.
-* Summarising relative error with heatmaps and box plots.
-* A/A tests to check false-positive rates.
-
-Track 4 -- Inspecting Result Objects
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Notebook:** ``tutorials/04_inspecting_results.ipynb``
-
-A complete tour of everything the ``fit()`` return value exposes, using a
-synthetic panel with a known ground-truth ATT throughout.  Covers:
-
-* ``result.summary()`` — formatted diagnostics table for all seven estimators.
-* ``result.plot_actual_vs_counterfactual(unit)`` — interactive Plotly chart.
-* Common attributes: ``tau``, ``baseline``, ``residuals``, ``z_pattern``, and
-  all diagnostic properties (``untreated_r2``, ``control_rmse``, etc.).
-* Estimator-specific attributes: DID / SDID / MC-NNM fixed effects; SDID donor
-  and time weights; MC-NNM low-rank component; DC-PR sandwich SE; OLS SC donor
-  weight vectors and per-unit ATT; CovPCA factor matrix.
-
-Seven Estimators at a Glance
------------------------------
-
-+----------------+----------------------------------+--------------+
-| Short name     | Class                            | Pattern      |
-+================+==================================+==============+
-| DID            | ``DIDPanelSolver``               | All          |
-+----------------+----------------------------------+--------------+
-| SDID           | ``SDIDPanelSolver``              | Block        |
-+----------------+----------------------------------+--------------+
-| DC-PR          | ``DCPanelSolver``                | All          |
-+----------------+----------------------------------+--------------+
-| MC-NNM         | ``MCNNMPanelSolver``             | Block        |
-+----------------+----------------------------------+--------------+
-| CovPCA         | ``CovariancePCAPanelSolver``     | IID/Adaptive |
-+----------------+----------------------------------+--------------+
-| SC (OLS)       | ``OLSSCPanelSolver``             | Block        |
-+----------------+----------------------------------+--------------+
-| RSC            | ``RSCPanelSolver``               | Block        |
-+----------------+----------------------------------+--------------+
+* :doc:`datasets` explains panel preparation and available datasets.
+* :doc:`estimators` covers treatment patterns, covariates and inference.
+* :doc:`evaluation` covers simulation, A/A, power, heterogeneous effects and profiling.
+* :doc:`tutorials/01_real_observed_panels` walks through an observed panel.
+* :doc:`tutorials/02_synthetic_dgp` explores synthetic data generation.
+* :doc:`tutorials/03_semi_synthetic_benchmarks` demonstrates benchmarking.
+* :doc:`tutorials/04_inspecting_results` shows result summaries and plots.
+* :doc:`api` lists solver and utility interfaces.

@@ -1,24 +1,23 @@
-Welcome to CausalTensor's documentation!
-========================================
+CausalTensor
+============
 
-**CausalTensor** is a Python library for doing causal inference and policy evaluation using panel data.
-It addresses questions like "What is the impact of strategy X to outcome Y" given time-series data colleting from multiple units. 
-Answering such questions has wide range of applications from econometrics, operations research, business analytics, polictical science, to healthcare. 
+CausalTensor is a Python toolkit for estimating treatment effects from panel data
+and benchmarking estimators under controlled assignments. It brings seven
+estimators, covariate adjustment and method-specific inference into a common
+workflow. Inference options vary by estimator.
 
-Check out the :doc:`usage` section for further information.
-
-.. note::
-
-   This project is under active development.
-
-Contents
---------
+Start with :doc:`usage` for installation and a first fit. Use
+:doc:`estimators` to choose a method, :doc:`datasets` to discover example panels,
+and :doc:`evaluation` for real observed, semi-synthetic and synthetic workflows.
 
 .. toctree::
    :maxdepth: 2
    :caption: Getting Started
 
    usage
+   estimators
+   datasets
+   evaluation
 
 .. toctree::
    :maxdepth: 1
@@ -34,5 +33,4 @@ Contents
    :caption: Reference
 
    api
-   ref
    changelog
