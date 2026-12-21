@@ -75,6 +75,13 @@ Robust synthetic control
    :members: fit
    :show-inheritance:
 
+Auxiliary benchmarking baseline
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: causaltensor.cauest.TCBaseline.TCBaselinePanelSolver
+   :members: fit
+   :show-inheritance:
+
 Results
 -------
 

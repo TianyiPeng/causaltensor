@@ -44,20 +44,18 @@ Experiments
 
 Use an observed panel as a baseline and inject known effects under newly
 drawn assignments. The observed mask identifies treated units in the source
-panel. The default `baseline_type="control"` uses never-treated rows. Set
-`baseline_type="pre-treatment"` to use all units in periods before the
+panel. The default ``baseline_type="control"`` uses never-treated rows. Set
+``baseline_type="pre-treatment"`` to use all units in periods before the
 first observed treatment. This option requires an observed treatment start.
 The output has one row per method, pattern, effect level and trial.
 
 .. code-block:: python
 
-   import numpy as np
+   from causaltensor.datasets import PanelDataset
    from causaltensor.semi_synthetic import run_experiment
 
-   rng = np.random.default_rng(2)
-   O = 10 + rng.normal(size=(24, 24))
-   Z = np.zeros_like(O)
-   Z[-1, 12:] = 1
+   panel = PanelDataset.from_builtin("smoking")
+   O, Z = panel.O, panel.Z
    results = run_experiment(O, Z, methods=["OLS_DID", "SDID"],
                             patterns=["Block", "Staggered"],
                             treatment_levels=[0.1, 0.2], n_trials=3, seed=0,
@@ -119,8 +117,10 @@ between estimated and true unit effects.
 
 .. code-block:: python
 
+   import numpy as np
    from causaltensor.semi_synthetic import run_cate
 
+   rng = np.random.default_rng(2)
    X = rng.normal(size=(len(O), 2))
    metrics, gates = run_cate(O, Z, X, covariate_names=["a", "b"],
                              betas=[1, -1], methods=["OLS_DID"],

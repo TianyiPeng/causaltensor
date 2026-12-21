@@ -309,13 +309,30 @@ Related reference
    <https://proceedings.neurips.cc/paper/2021/hash/7504adad8bb96320eb3afdd4df6e1f60-Abstract.html>_`.
    *Advances in Neural Information Processing Systems*, 34.
 
+Auxiliary benchmarking baseline
+-------------------------------
+
+``TC_BASELINE`` compares treated outcomes with the mean of currently untreated
+units in each period. The ATT averages these differences over treated cells.
+It provides a simple comparison for benchmarking and does not adjust for
+covariates or unit differences. Each treated period needs at least one
+untreated unit.
+
+.. code-block:: python
+
+   from causaltensor.real import fit
+
+   result = fit(O, Z, "TC_BASELINE")
+   print(result.tau, result.baseline.shape)
+
 Inference and limitations
 -------------------------
 
 ``result.std_tau`` is available when the estimator reports an SE.
 ``result.normal_ci(level=0.95)`` and ``result.normal_pvalue(null=0)`` use
 a normal approximation and return None when no SE is available. The
-validity of these outputs depends on the estimator's assumptions.
+validity of these outputs depends on the estimator's assumptions. Unit-clustered
+normal-approximation inference can be unreliable with very few treated units.
 
 SDID, MC-NNM and CovPCA offer optional unit bootstraps. Draws refit the model
 and may be expensive. SDID requires at least two donors and two treated units
