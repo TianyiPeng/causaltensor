@@ -114,3 +114,13 @@ def test_null_calibration_edge_cases(observed_panel):
     _, power = run_empirical_power_grid(O, Z, null, [0.1], methods=["OLS_DID"],
                                          patterns=["Block"], n_trials_per_effect=1)
     assert power.n_trials.iloc[0] == 0 and np.isnan(power.power.iloc[0])
+
+
+def test_default_experiment_respects_patterns(observed_panel, monkeypatch):
+    import importlib
+    experiment = importlib.import_module("causaltensor.semi_synthetic.experiment")
+    monkeypatch.setattr(experiment, "get_tau_from_method", lambda *args: 1.0)
+    O, Z = observed_panel
+    df = run_experiment(O, Z, patterns=["Block"], n_trials=1, verbose=False)
+    assert set(df.pattern) == {"Block"}
+    assert "OLS_DID" in set(df.method)
